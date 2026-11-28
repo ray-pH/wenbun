@@ -1,5 +1,5 @@
 // Experimental pitch evidence calculated in the browser.
-export const ALGORITHM = 'wenbun-pitch-2';
+export const ALGORITHM = 'wenbun-pitch-3';
 export type Frame = { time: number; hz: number | null; periodicity: number; rms: number };
 export type SyllableScore = { start: number; end: number; expected: number; guess: number | null; coverage: number; contourScores: number[]; movementScores: number[]; scores: number[]; margin: number; flags: string[] };
 export function spokenTones(tones: number[]) {
@@ -15,30 +15,33 @@ export function extractRawPitch(samples: Float32Array, rate: number): Frame[] {
         data[i] = sum / (end - start);
     }
     const frames: Frame[] = [];
-    const size = 320, minLag = 13, maxLag = 129;
+    // Match the original Tone Lab's longer context and permissive raw display.
+    // The Clean trace applies a separate confidence and energy gate below.
+    const size = 512, comparison = 192, minLag = 13, maxLag = 129;
+    const center = Math.floor((size - comparison - maxLag) / 2);
     for (let offset = 0; offset + size < data.length; offset += 80) {
         let energy = 0;
         for (let j = 0; j < size; j++) energy += data[offset + j] ** 2;
         const rms = Math.sqrt(energy / size);
         let lag = 0, best = 1, cumulative = 0;
         const difference = new Float32Array(maxLag + 1);
-        if (rms > .006) for (let tau = 1; tau <= maxLag; tau++) {
+        if (rms > .002) for (let tau = 1; tau <= maxLag; tau++) {
             let sum = 0;
-            for (let j = 0; j < size - maxLag; j++) sum += (data[offset + j] - data[offset + j + tau]) ** 2;
+            for (let j = center; j < center + comparison; j++) sum += (data[offset + j] - data[offset + j + tau]) ** 2;
             cumulative += sum;
             difference[tau] = cumulative ? sum * tau / cumulative : 1;
             if (tau >= minLag && difference[tau] < best) { best = difference[tau]; lag = tau; }
-            if (tau > minLag && difference[tau - 1] < .16 && difference[tau] > difference[tau - 1]) { lag = tau - 1; best = difference[lag]; break; }
+            if (tau > minLag && difference[tau - 1] < .18 && difference[tau] > difference[tau - 1]) { lag = tau - 1; best = difference[lag]; break; }
         }
-        const left = difference[lag - 1], center = difference[lag], right = difference[lag + 1];
-        const curvature = left - 2 * center + right;
+        const left = difference[lag - 1], value = difference[lag], right = difference[lag + 1];
+        const curvature = left - 2 * value + right;
         const shift = lag > minLag && lag < maxLag && Number.isFinite(curvature) && Math.abs(curvature) > 1e-8 ? Math.max(-.5, Math.min(.5, .5 * (left - right) / curvature)) : 0;
-        frames.push({ time: offset / 8000, hz: lag && best < .35 ? 8000 / (lag + shift) : null, periodicity: 1 - best, rms });
+        frames.push({ time: offset / 8000, hz: lag && best <= .45 ? 8000 / (lag + shift) : null, periodicity: 1 - best, rms });
     }
     return frames;
 }
 export function cleanPitch(raw: Frame[]): Frame[] {
-    let frames = raw.map(f => ({ ...f, hz: f.periodicity >= .7 ? f.hz : null }));
+    let frames = raw.map(f => ({ ...f, hz: f.periodicity >= .7 && f.rms >= .0035 ? f.hz : null }));
     // Correct isolated octave errors without bridging gaps.
     for (let i = 1; i < frames.length - 1; i++) {
         const a = frames[i - 1].hz, b = frames[i].hz, c = frames[i + 1].hz;
@@ -68,6 +71,21 @@ export function extractPitch(samples: Float32Array, rate: number): Frame[] {
     return cleanPitch(extractRawPitch(samples, rate));
 }
 const mean = (values: number[]) => values.reduce((sum, value) => sum + value, 0) / Math.max(1, values.length);
+function risingEvidence(values: number[]) {
+    const edge = Math.max(1, Math.floor(values.length * .1));
+    const onset = mean(values.slice(0, edge)), offset = mean(values.slice(-edge));
+    const minimum = Math.min(...values), turning = values.indexOf(minimum);
+    let upward = 0, movement = 0;
+    for (let i = turning + 1; i < values.length; i++) {
+        const step = values[i] - values[i - 1];
+        upward += Math.max(0, step); movement += Math.abs(step);
+    }
+    const consistency = movement ? upward / movement : 0;
+    const dip = Math.max(0, onset - minimum), netRise = offset - onset;
+    // Heuristic allowance for an early shallow dip, not a monotonicity requirement.
+    const naturalRise = turning / Math.max(1, values.length - 1) <= .35 && dip <= 2 && netRise >= 1.5 && offset - minimum >= 2.5 && consistency >= .65;
+    return { naturalRise, dip, netRise, consistency };
+}
 function contourFit(values: number[], tone: number) {
     if (values.length < 5) return 0;
     const sampled = Array.from({ length: 13 }, (_, i) => {
@@ -79,6 +97,15 @@ function contourFit(values: number[], tone: number) {
         const t = i / 12;
         return tone === 1 ? 0 : tone === 2 ? 4 * t : tone === 3 ? -4 * Math.sin(Math.PI * t) : -6 * t;
     })];
+    if (tone === 2 && risingEvidence(values).naturalRise) {
+        // Delayed rise and shallow early-dip variants, alongside the original rising ramp.
+        for (const [turn, depth] of [[.25, 0], [.2, 1.25], [.3, 1.8]]) {
+            shapes.push(Array.from({ length: 13 }, (_, i) => {
+                const t = i / 12;
+                return t < turn ? -depth * t / turn : -depth + (4 + depth) * (t - turn) / (1 - turn);
+            }));
+        }
+    }
     if (tone === 3) shapes.push(Array.from({ length: 13 }, (_, i) => -2 * i / 12));
     return Math.round(Math.max(...shapes.map(shape => {
         const center = mean(shape), template = shape.map(v => v - center);
@@ -112,9 +139,11 @@ export function scorePitch(frames: Frame[], tones: number[]): SyllableScore[] {
         const first = mean(values.slice(0, third)), middle = mean(values.slice(third, -third)), last = mean(values.slice(-third));
         const delta = last - first, dip = (first + last) / 2 - middle;
         const span = values.length ? Math.max(...values) - Math.min(...values) : 0;
+        const rise = risingEvidence(values);
+        const naturalRiseScore = rise.naturalRise ? clamp(94 - Math.abs(rise.netRise - 4) * 8 - Math.max(0, rise.dip - 1) * 5 - Math.max(0, .8 - rise.consistency) * 50) : 0;
         const movementScores = values.length < 5 ? [0, 0, 0, 0] : [
             clamp(100 - Math.abs(delta) * 14 - span * 5),
-            clamp(90 - Math.abs(delta - 4) * 13 - Math.max(0, dip - 2) * 5),
+            Math.max(clamp(90 - Math.abs(delta - 4) * 13 - Math.max(0, dip - 2) * 5), naturalRiseScore),
             Math.max(clamp(95 - Math.abs(dip - 3) * 16 - Math.abs(delta) * 5), clamp(78 - Math.abs(delta + 2) * 12)),
             clamp(95 - Math.abs(delta + 5) * 12 - Math.max(0, dip) * 10)
         ].map(Math.round);

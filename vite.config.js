@@ -18,11 +18,13 @@ export default defineConfig(async () => ({
             // include favicon or other static assets if needed
             includeAssets: [
                 "favicon.png", "wenbun-128.png", "wenbun-192.png", "wenbun-512.png", 
-                "main.css", "assets/**",
+                "main.css", "assets/**", "tone-lab-capture.js",
             ],
             injectManifest: {
                 globPatterns: [
                     "**/assets/**",
+                    "**/workers/**",
+                    "**/tone-lab-capture.js",
                 ],
                     maximumFileSizeToCacheInBytes: 50 * 1024 * 1024, // bump if you have big files
                 },
