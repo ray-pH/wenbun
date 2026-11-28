@@ -1,4 +1,4 @@
-import { cleanPitch, extractRawPitch, scorePitch, summarizeScores } from './pitch';
+import { cleanPitch, extractRawPitch, scorePitch, summarizeScores, type Frame } from './pitch';
 export function waveform(samples: Float32Array, columns = 600) {
     return Array.from({ length: Math.min(columns, samples.length) }, (_, i) => {
         const start = Math.floor(i * samples.length / Math.min(columns, samples.length));
@@ -38,8 +38,8 @@ export function spectrogram(samples: Float32Array, rate: number) {
     }
     return { columns, bins, db, maxHz: analysisRate / 2 };
 }
-export function analyzeSignal(samples: Float32Array, rate: number, tones: number[]) {
-    const raw = extractRawPitch(samples, rate), clean = cleanPitch(raw), scores = scorePitch(clean, tones);
+export function analyzeSignal(samples: Float32Array, rate: number, tones: number[], prepared?: { raw: Frame[]; clean: Frame[] }) {
+    const raw = prepared?.raw ?? extractRawPitch(samples, rate), clean = prepared?.clean ?? cleanPitch(raw), scores = scorePitch(clean, tones);
     const frequencies = clean.filter(f => f.hz).map(f => f.hz!).sort((a,b) => a-b);
     return { raw, clean, scores, summary: summarizeScores(scores), waveform: waveform(samples), spectrogram: spectrogram(samples, rate), duration: samples.length / rate,
         median: frequencies.length ? frequencies[Math.floor(frequencies.length / 2)] : null,
