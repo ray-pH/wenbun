@@ -28,6 +28,11 @@
     <div class="changelog-container">
         Changelog
 
+        <h4>v0.30.1 (2026-11-29)</h4>
+        <ul>
+            <li><b>Tone Lab</b>: Add live microphone mode and make minor improvements.</li>
+        </ul>
+
         <h4>v0.30.0 (2026-11-28)</h4>
         <ul>
             <li><b>Toys</b>: Add a Toys page with an experimental Mandarin <b>Tone Lab</b>.</li>
