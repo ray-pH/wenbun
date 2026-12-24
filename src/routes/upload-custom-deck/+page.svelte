@@ -8,6 +8,8 @@
     import { App, type DeckData } from "$lib/app";
     import { goto } from "$app/navigation";
 
+    import AddDeckPreview from "$lib/components/AddDeckPreview.svelte";
+    let pending: {id: string, deck: DeckData, label: string} | undefined;
     const LOCAL_STORAGE_KEY = "customDeckInput";
 
     let app = new App();
@@ -90,9 +92,7 @@
         }
         const deckData = parser.getDeckData(customDeck);
         deckData.ignoredIds = issueIds;
-        app.addDeck(customDeck.name, deckData);
-        await app.save(false, true);
-        goto(`${base}/`);
+        pending = {id: app.generateNewDeckId(), deck: deckData, label: customDeck.name};
     }
     
     async function addToDeck() {
@@ -131,6 +131,9 @@
     }
     
 </script>
+{#if pending}
+    <AddDeckPreview {app} {...pending} onClose={() => pending = undefined} onAdded={() => goto(`${base}/`)}/>
+{/if}
 
 <TopBar title="Upload Custom Deck"></TopBar>
 <div class="main-container">

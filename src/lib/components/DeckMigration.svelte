@@ -1,0 +1,105 @@
+<script lang="ts">
+    import {DeckInfo} from '../constants';
+    import {loadDeck} from '../util';
+    import type {App, DeckData} from '../app';
+    import {mapOldCards, mergeEdition, type MergeChoice} from '../deckMigration';
+    import _ from 'lodash';
+    import Popup from './Popup.svelte';
+    import SyncPreview from './SyncPreview.svelte';
+    export let app: App;
+    export let id: string;
+    export let onDone: (id: string) => void;
+    const info = DeckInfo.find(d => d.id === id);
+    const next = DeckInfo.find(d => d.id === info?.new_version);
+    let destination: DeckData;
+    let oldWords = new Set<string>(), newWords = new Set<string>();
+    let categories: {label:string,words:string[]}[] = [];
+    let conflicts: ReturnType<typeof mapOldCards>['conflicts'] = [];
+    let choices: Record<number,MergeChoice> = {};
+    let draft: Record<string,DeckData> | undefined;
+    let ids: number[] = [];
+    let open = false, busy = false, error = '';
+    async function preview() {
+        if (!next || !info || busy) return;
+        busy = true;
+        try {
+            const peers = DeckInfo.filter(d => d.id.includes('_2026') && _.isEqual(d.tags,next.tags));
+            const [original, ...levels] = await Promise.all([info,...peers].map(d => loadDeck(d.src!)));
+            if (!original || levels.some(words => !words)) throw new Error('Unable to load the syllabus. Please retry.');
+            const words = levels[peers.findIndex(d => d.id === next.id)]!;
+            oldWords = new Set(original); newWords = new Set(words);
+            const elsewhere = new Set(levels.flatMap(w => w ?? []));
+            const otherOld = DeckInfo.filter(d => d.new_version && d.id !== id && _.isEqual(d.tags,info.tags));
+            const previous = await Promise.all(otherOld.map(d => loadDeck(d.src!)));
+            if (previous.some(words => !words)) throw new Error('Unable to load the earlier syllabus.');
+            const oldElsewhere = new Set(previous.flatMap(w => w ?? []));
+            categories = [
+                {label:'Stay at this level', words:words.filter(w=>oldWords.has(w))},
+                {label:'Move into this level', words:words.filter(w=>!oldWords.has(w) && oldElsewhere.has(w))},
+                {label:'New to the syllabus', words:words.filter(w=>!oldWords.has(w) && !oldElsewhere.has(w))},
+                {label:'Move to another level', words:original.filter(w=>!newWords.has(w) && elsewhere.has(w))},
+                {label:'Leave the syllabus', words:original.filter(w=>!elsewhere.has(w))},
+            ];
+            destination = app.deckData[next.id] ?? app.getInitDeckData(words,next.tags ?? []);
+            conflicts = mapOldCards(app.deckData[id],destination).conflicts;
+            choices = {}; open = true; error = '';
+        } catch(e) {error = String(e);}
+        finally {busy = false;}
+    }
+    function prepare() {
+        if (!next) return;
+        const merged = mergeEdition(app.deckData[id],destination,oldWords,newWords,!!app.deckData[next.id],choices);
+        ids = merged.ids;
+        const decks = _.cloneDeep(app.deckData);
+        delete decks[id];
+        decks[next.id] = merged.target;
+        draft = decks;
+        open = false;
+    }
+    async function apply(enabled:boolean) {
+        if (!draft || !next) return;
+        draft[next.id].wordSync = enabled;
+        for (const data of Object.values(draft)) {
+            if (data.subDeckIds) data.subDeckIds = [...new Set(data.subDeckIds.map(sub => sub === id ? next.id : sub))];
+        }
+        app.deckData = draft;
+        app.decks = [...new Set(app.decks.map(d => d === id ? next.id : d))];
+        app.reviewLogs = app.reviewLogs.map(log => log.deckId === id && ids[log.cardId] !== undefined ?
+            {...log, deckId:next.id, cardId:ids[log.cardId]} : log);
+        app.invalidateWordIndex();
+        await app.save(false,true);
+        onDone(next.id);
+    }
+</script>
+{#if next}
+    <aside><strong>New version available</strong><span>2026 exam syllabus</span>
+        <button disabled={busy} onclick={preview}>Preview update</button></aside>
+    {#if error}<p role="alert">{error}</p>{/if}
+    {#if open}
+        <Popup isOpen={open} onClose={() => open = false}>
+            <h2>Update {info?.title}</h2>
+            <p>2021 standard → 2026 exam syllabus</p>
+            {#each categories as category}
+                <details><summary>{category.words.length} · {category.label}</summary><p>{category.words.join('、')}</p></details>
+            {/each}
+            <p>Words leaving this level stay in your deck as ignored cards. You can restore them in the deck editor. They still share progress when sync is enabled.</p>
+            {#if conflicts.length}
+                <h3>Choose which progress or edits to keep</h3>
+                <button onclick={() => choices = Object.fromEntries(conflicts.map(c => [c.oldId,'both']))}>Keep both copies for all</button>
+                {#each conflicts as c}<label>{c.word}
+                    <select bind:value={choices[c.oldId]}><option value="">Choose…</option><option value="current">Use installed 2026 copy</option><option value="previous">Use previous edition</option><option value="both">Keep both independently</option></select>
+                </label>{/each}
+            {/if}
+            <button onclick={() => open = false}>Cancel</button>
+            <button disabled={conflicts.some(c => !choices[c.oldId])} onclick={prepare}>Continue</button>
+        </Popup>
+    {/if}
+    {#if draft}
+        <SyncPreview decks={draft} focusId={next.id} heading="Confirm deck update" paused={!!app.meta.wordSyncPaused}
+            enabled={draft[next.id].wordSync !== false && !app.meta.wordSyncPaused} onClose={() => draft = undefined} onApply={apply}/>
+    {/if}
+{/if}
+<style>
+    aside {display:flex; gap:.6rem; align-items:center; flex-wrap:wrap; padding:1rem; margin:1rem auto; max-width:44rem; background:var(--theme-surface,#fff); border:1px solid var(--theme-border,#aaa); border-radius:.7rem}
+    aside button {margin-left:auto} details {padding:.4rem 0} details p {max-height:9em;overflow:auto} label {display:block}
+</style>

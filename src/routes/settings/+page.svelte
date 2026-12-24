@@ -17,6 +17,7 @@
     import '@khmyznikov/pwa-install';
     import type { PWAInstallElement } from '@khmyznikov/pwa-install';
     import { isTauri } from '@tauri-apps/api/core';
+    import WordSyncSettings from "$lib/components/WordSyncSettings.svelte";
     import TopRevealBar from '$lib/components/TopRevealBar.svelte';
     import { afterNavigate, goto } from '$app/navigation';
     
@@ -303,6 +304,9 @@
 <TopBar title={topBarTitle} isSettings={true} backConfirmCallback={backConfirmCallback} 
     prohibitedBackUrls={[`${base}/settings/leniency-calibration`, `${base}/auth-token`]}>
 </TopBar>
+{#if isOnlineProfileLoaded}
+    {#key data.deckId}<WordSyncSettings {app} id={data.deckId} onChanged={() => app = app}/>{/key}
+{/if}
 
 {#snippet topSettingsContent()}
     <div class="top-settings-section floating">

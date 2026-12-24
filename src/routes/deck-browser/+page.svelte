@@ -1,6 +1,8 @@
 <script lang="ts">
     import { base } from '$app/paths';
     import { onMount } from "svelte";
+    import AddDeckPreview from "$lib/components/AddDeckPreview.svelte";
+    import type { DeckData as InstalledDeck } from "$lib/app";
     import { App } from "$lib/app";
     import { DeckFilters, DeckInfo } from "$lib/constants";
     import TopBar from "$lib/components/TopBar.svelte";
@@ -39,12 +41,14 @@
         })
       );
     }
-    async function addDeck(deckId: string) {
-        await app.addDeckById(deckId);
-        await app.save(false, true);
-        app = app;
+    let pending: {id: string, deck: InstalledDeck, label: string} | undefined;
+    async function addDeck(id: string) {
+        const deck = await app.getInitDeckDataById(id);
+        const info = DeckInfo.find(d => d.id === id);
+        if (deck && info) pending = {id, deck, label: info.title + ' ' + info.subtitle};
+        else window.alert('Unable to load this deck. Please try again.');
     }
-    
+
     function filter(filterText: string) {
         if (!filterText.trim()) {
             filteredDeckInfo = DeckInfo;
@@ -57,6 +61,9 @@
     }
 </script>
 
+{#if pending}
+    <AddDeckPreview {app} {...pending} onClose={() => pending = undefined} onAdded={() => {pending = undefined; app = app;}}/>
+{/if}
 <TopBar title="Browse Decks"></TopBar>
 <div class="main-container">
     {#if isLoaded}

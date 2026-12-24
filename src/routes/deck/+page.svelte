@@ -13,6 +13,8 @@
     import ButtonPopoverMenu from '$lib/components/ButtonPopoverMenu.svelte';
     import SlideablePopup from '$lib/components/SlideablePopup.svelte';
     import Popup from '$lib/components/Popup.svelte';
+    import DeckMigration from "$lib/components/DeckMigration.svelte";
+    let migrationReady = false;
     import DeckPreview from '$lib/components/DeckPreview.svelte';
     
     const LOCALSTORAGE_KEY_DECK_VIEW = "deckView"
@@ -31,7 +33,7 @@
         initComponent();
         const changed = await app.initProfile(deckId||null);
         if (changed) initComponent();
-        // debugRateCard();
+        migrationReady = true;
     })
     
     function initComponent() {
@@ -302,6 +304,7 @@
 </script>
 
 <TopBar title="Deck" deckId={deckId}></TopBar>
+{#if migrationReady}<DeckMigration {app} id={deckId} onDone={id => window.location.assign(base + '/deck?id=' + encodeURIComponent(id))}/>{/if}
 
 <!-- <SlideablePopup bind:isOpen={showEditModal} onClose={() => (showEditModal = false)}>
     test
