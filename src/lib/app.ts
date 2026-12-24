@@ -136,6 +136,8 @@ export interface WenbunConfig {
     // Dictionary
     isShowPlecoLink?: boolean;
     isShowDongLink?: boolean;
+    showExampleSentencePinyin?: boolean;
+    colorExampleSentencesByTone?: boolean;
     
     // chinese
     zh: {
@@ -192,6 +194,8 @@ const DEFAULT_CONFIG: DeepRequired<WenbunConfig> = {
     
     isShowPlecoLink: false,
     isShowDongLink: false,
+    showExampleSentencePinyin: true,
+    colorExampleSentencesByTone: true,
     
     zh: {
         isColorBasedOnTone: true,

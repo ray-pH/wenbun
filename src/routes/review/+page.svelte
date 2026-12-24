@@ -511,14 +511,17 @@
 
 <SlideablePopup bind:isOpen={showDictModal} onClose={() => (showDictModal = false)}>
     {#if currentCardId !== undefined}
+        {@const config = app.getConfig(metaDeckId)}
         <ZhDict
             charData={getDictCharData(currentCardId)} 
             wordlist={wordlist}
             toneColors={app.getChineseToneColorArray()}
-            zhReading={app.getConfig(metaDeckId).zh.mandarinReading}
-            isShowPlecoLink={app.getConfig(metaDeckId).isShowPlecoLink}
-            isShowDongLink={app.getConfig(metaDeckId).isShowDongLink}
+            zhReading={config.zh.mandarinReading}
+            isShowPlecoLink={config.isShowPlecoLink}
+            isShowDongLink={config.isShowDongLink}
             showExamples={showDictModal}
+            showExampleSentencePinyin={config.showExampleSentencePinyin}
+            exampleToneColors={config.colorExampleSentencesByTone ? config.zh.toneColors : undefined}
         ></ZhDict>
     {/if}
 </SlideablePopup>

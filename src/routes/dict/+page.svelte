@@ -28,11 +28,14 @@
 
 <div class="container">
     {#if isReady}
+        {@const config = app.getConfig(data.deckId ?? null)}
         <ZhDict
             charData={getDictCharData(data.char ?? "")} 
             wordlist={wordlist}
             toneColors={app.getChineseToneColorArray()}
-            zhReading={app.getConfig(data.deckId ?? null).zh.mandarinReading}
+            zhReading={config.zh.mandarinReading}
+            showExampleSentencePinyin={config.showExampleSentencePinyin}
+            exampleToneColors={config.colorExampleSentencesByTone ? config.zh.toneColors : undefined}
         ></ZhDict>
     {/if}
 </div>

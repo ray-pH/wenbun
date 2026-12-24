@@ -4,7 +4,7 @@
     import ZhDict from "$lib/components/ZhDict.svelte";
     import { openUrl } from "@tauri-apps/plugin-opener";
     import { isTauri } from "@tauri-apps/api/core";
-    import { loadMandarinExamples, type MandarinExamples } from "$lib/mandarinExamples";
+    import { annotateMandarinExample, loadMandarinExamples, type MandarinExamples } from "$lib/mandarinExamples";
     
     interface Props {
         charData: {
@@ -19,11 +19,13 @@
         isShowPlecoLink?: boolean;
         isShowDongLink?: boolean;
         showExamples?: boolean;
+        showExampleSentencePinyin: boolean;
+        exampleToneColors?: string[];
     }
     let { 
         charData, wordlist, toneColors, zhReading,
         isShowPlecoLink, isShowDongLink,
-        showExamples = true,
+        showExamples = true, showExampleSentencePinyin, exampleToneColors,
         isOpenChildrenDict = $bindable()
     }: Props = $props();
     let word = $derived(charData.characters ?? "");
@@ -123,6 +125,8 @@
             isShowPlecoLink={isShowPlecoLink}
             isShowDongLink={isShowDongLink}
             {showExamples}
+            {showExampleSentencePinyin}
+            {exampleToneColors}
             bind:isOpenChildrenDict={isNestedChildrenDictOpen}
         />
     {:else}
@@ -258,18 +262,37 @@
 {#snippet ExampleSentences()}
     {#if showExamples && examplePack && examples.length}
         <section class="example-sentences" aria-label="Mandarin examples">
-            <div class="label">Examples</div>
+            <div><strong>Examples :</strong></div>
             <ul>
                 {#each examples as [mandarin, english] (mandarin[0])}
+                    {@const annotation = (showExampleSentencePinyin || exampleToneColors)
+                        ? annotateMandarinExample(mandarin[2], wordlist.toSimplified(mandarin[2]))
+                        : undefined}
                     <li>
-                        <div class="chinese-font example-mandarin" lang="zh">{mandarin[2]}</div>
-                        <div lang="en">{english[2]}</div>
-                        <div class="example-credits">
-                            Tatoeba · {@render SentenceCredit(mandarin, 'Mandarin')} · {@render SentenceCredit(english, 'English')}
+                        <div class="chinese-font example-mandarin" lang="zh">
+                            {#if exampleToneColors && annotation}
+                                {#each annotation.chunks as { character, tone }}<span style:color={tone === undefined ? undefined : exampleToneColors[tone - 1]}>{character}</span>{/each}
+                            {:else}
+                                {mandarin[2]}
+                            {/if}
                         </div>
+                        {#if showExampleSentencePinyin && annotation}
+                            <div class="example-pinyin" lang="zh-Latn-pinyin">{annotation.transcription}</div>
+                        {/if}
+                        <div lang="en">{english[2]}</div>
                     </li>
                 {/each}
             </ul>
+            {#key word}
+                <details class="example-credits">
+                    <summary>Sources</summary>
+                    <ol>
+                        {#each examples as [mandarin, english] (mandarin[0])}
+                            <li>Tatoeba · {@render SentenceCredit(mandarin, 'Mandarin')} · {@render SentenceCredit(english, 'English')}</li>
+                        {/each}
+                    </ol>
+                </details>
+            {/key}
         </section>
     {/if}
 {/snippet}
@@ -328,13 +351,37 @@
         padding: 0;
         list-style: none;
     }
-    .example-mandarin {
+    .chinese-font.example-mandarin {
         font-size: 1.2em;
     }
+    .example-pinyin {
+        color: var(--theme-muted, #666);
+        font-size: 0.875em;
+        margin-bottom: 0.15em;
+    }
     .example-credits {
-        margin-top: 0.15em;
+        color: var(--theme-muted, #666);
+        margin-top: 0.6em;
         font-size: 0.75em;
         overflow-wrap: anywhere;
+    }
+    .example-credits summary {
+        width: fit-content;
+        cursor: pointer;
+    }
+    .example-credits ol {
+        display: grid;
+        gap: 0.25em;
+        margin: 0.35em 0 0;
+        padding-inline-start: 1.4em;
+    }
+    .example-credits a {
+        color: inherit;
+        text-decoration-color: color-mix(in srgb, currentColor 40%, transparent);
+        text-underline-offset: 0.15em;
+    }
+    .example-credits a:is(:hover, :focus-visible) {
+        text-decoration-color: currentColor;
     }
     .char-decomp {
         display: flex;
