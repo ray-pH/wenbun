@@ -6,7 +6,7 @@ export enum DECK_TAGS {
     ZH_EXTRA_DICT = "ZH_EXTRA_DICT",
 }
 
-export const MainDeckInfo = [
+const previousEditions = [
     // {id: 'test', title: 'Test', subtitle: '', src: 'test.txt'},
     {id: 'hsk1-v2.0', title: 'HSK 1', subtitle: '(v2.0)', src: 'hsk1-v2.0.txt'},
     {id: 'hsk2-v2.0', title: 'HSK 2', subtitle: '(v2.0)', src: 'hsk2-v2.0.txt'},
@@ -23,44 +23,41 @@ export const MainDeckInfo = [
     {id: 'hsk7-v3.0', title: 'HSK 7 - 9', subtitle: '(v3.0)', src: 'hsk7-v3.0.txt', color: '#3E92CC'},
 ]
 
-export const DeckFilters = [
-    "Simplified",
-    "Traditional",
-    "Cantonese"
-]
+interface BuiltinDeck {
+    id: string;
+    title: string;
+    subtitle: string;
+    src: string;
+    color?: string;
+    tags?: DECK_TAGS[];
+    new_version?: string;
+}
 
-export const DeckInfo: {
-    id: string,
-    title: string,
-    subtitle: string,
-    src?: string,
-    color?: string,
-    tags?: DECK_TAGS[],
-}[] = [
-    // Simplified
-    // {subtitle: '(v#.0) - Simplified'},
-    ...MainDeckInfo.map(d => ({
-        ...d,
-        subtitle: d.subtitle + ' - Simplified',
-        tags: [] as DECK_TAGS[]
-    })),
-    // Traditional
-    // {id: 'hsk#-v#.0-trad', subtitle: '(v#.0) - Traditional'},
-    ...MainDeckInfo.map(d => ({
-        ...d,
-        id: d.id + '-trad',
-        subtitle: d.subtitle + ' - Traditional',
-        tags: [DECK_TAGS.ZH_TRAD],
-    })),
-    // Cantonese
-    // {id: 'hsk#-v#.0-yue', subtitle: '(v#.0) - Cantonese'},
-    ...MainDeckInfo.map(d => ({
-        ...d,
-        id: d.id + '-yue',
-        subtitle: d.subtitle + ' - Cantonese',
-        tags: [DECK_TAGS.ZH_YUE, DECK_TAGS.ZH_TRAD],
-    })),
-]
+export const MainDeckInfo: BuiltinDeck[] = previousEditions.flatMap(deck => {
+    if (!deck.id.endsWith('-v3.0')) return [deck];
+    const successor = deck.id + '_2026';
+    return [
+        { ...deck, id: successor, subtitle: '(v3.0 · 2026 exam syllabus)', src: successor + '.txt' },
+        { ...deck, subtitle: '(v3.0 · 2021 standard)', new_version: successor },
+    ];
+});
+
+const variants = [
+    { label: 'Simplified', suffix: '', tags: [] },
+    { label: 'Traditional', suffix: '-trad', tags: [DECK_TAGS.ZH_TRAD] },
+    { label: 'Cantonese', suffix: '-yue', tags: [DECK_TAGS.ZH_YUE, DECK_TAGS.ZH_TRAD] },
+];
+
+export const DeckFilters = variants.map(variant => variant.label);
+export const DeckInfo: BuiltinDeck[] = variants.flatMap(variant =>
+    MainDeckInfo.map(deck => ({
+        ...deck,
+        id: deck.id + variant.suffix,
+        subtitle: deck.subtitle + ' - ' + variant.label,
+        tags: variant.tags,
+        new_version: deck.new_version && deck.new_version + variant.suffix,
+    }))
+);
 
 export const CHARACTER_WRITER_DRAWING_WIDTH = 20;
 
