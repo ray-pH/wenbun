@@ -4,6 +4,7 @@
     import ZhDict from "$lib/components/ZhDict.svelte";
     import { openUrl } from "@tauri-apps/plugin-opener";
     import { isTauri } from "@tauri-apps/api/core";
+    import { loadMandarinExamples, type MandarinExamples } from "$lib/mandarinExamples";
     
     interface Props {
         charData: {
@@ -17,18 +18,37 @@
         isOpenChildrenDict?: boolean;
         isShowPlecoLink?: boolean;
         isShowDongLink?: boolean;
+        showExamples?: boolean;
     }
     let { 
         charData, wordlist, toneColors, zhReading,
         isShowPlecoLink, isShowDongLink,
+        showExamples = true,
         isOpenChildrenDict = $bindable()
     }: Props = $props();
-    // svelte-ignore state_referenced_locally
-    let word = charData.characters ?? "";
-    // svelte-ignore state_referenced_locally
-    let wordColors = charData.tones.map(tone => toneColors[tone-1]) ?? [];
+    let word = $derived(charData.characters ?? "");
+    let wordColors = $derived(charData.tones.map(tone => toneColors[tone-1]));
     let wordData = $derived(wordlist.getWordDecompData(word));
-    let isComposite = word.length > 1;
+    let isComposite = $derived(word.length > 1);
+
+    let examplePack = $state.raw<MandarinExamples>();
+    let examples = $derived.by(() => {
+        const pack = examplePack;
+        if (!pack || !wordlist.initialized || wordlist.lang !== 'zh') return [];
+        const headword = wordlist.toSimplified(word);
+        const ids = pack.words[headword];
+        return Array.isArray(ids) ? ids.map(id => pack.examples[id]) : [];
+    });
+    $effect(() => {
+        if (!showExamples || !word || wordlist.lang !== 'zh') return;
+        let active = true;
+        loadMandarinExamples().then(pack => {
+            if (active) examplePack = pack;
+        }).catch(() => {
+            // Definitions are still available if the optional data cannot be loaded.
+        });
+        return () => { active = false; };
+    });
     
     function reading(pinyin: string, zhReading: ChineseMandarinReading): string {
         if (zhReading === ChineseMandarinReading.Zhuyin) {
@@ -79,6 +99,11 @@
             open(url, '_blank');
         }
     }
+    function openCredit(event: MouseEvent & { currentTarget: HTMLAnchorElement }) {
+        if (!isTauri()) return;
+        event.preventDefault();
+        openExternal(event.currentTarget.href);
+    }
 
 </script>
 
@@ -97,6 +122,7 @@
             zhReading={zhReading}
             isShowPlecoLink={isShowPlecoLink}
             isShowDongLink={isShowDongLink}
+            {showExamples}
             bind:isOpenChildrenDict={isNestedChildrenDictOpen}
         />
     {:else}
@@ -136,6 +162,7 @@
             <div class="label">Definition</div>
             <div class="value">{charData.meaning ?? ''}</div>
         </div>
+        {@render ExampleSentences()}
         <div class="sep"></div>
         <div style="margin-bottom: 0.5em">
             <b>Components</b> :
@@ -223,6 +250,34 @@
             </div>
         </div>
     {/each}
+    {#if !isComposite}
+        {@render ExampleSentences()}
+    {/if}
+{/snippet}
+
+{#snippet ExampleSentences()}
+    {#if showExamples && examplePack && examples.length}
+        <section class="example-sentences" aria-label="Mandarin examples">
+            <div class="label">Examples</div>
+            <ul>
+                {#each examples as [mandarin, english] (mandarin[0])}
+                    <li>
+                        <div class="chinese-font example-mandarin" lang="zh">{mandarin[2]}</div>
+                        <div lang="en">{english[2]}</div>
+                        <div class="example-credits">
+                            Tatoeba · {@render SentenceCredit(mandarin, 'Mandarin')} · {@render SentenceCredit(english, 'English')}
+                        </div>
+                    </li>
+                {/each}
+            </ul>
+        </section>
+    {/if}
+{/snippet}
+
+{#snippet SentenceCredit(sentence: MandarinExamples['examples'][number][number], language: string)}
+    {@const source = `${examplePack?.source}en/sentences/show/${sentence[0]}`}
+    <a href={source} target="_blank" rel="noopener noreferrer" aria-label={`${language} sentence by ${sentence[1]} on Tatoeba`} onclick={openCredit}>{sentence[1]}</a>
+    (<a href={examplePack?.licenses[sentence[3]]} target="_blank" rel="noopener noreferrer" onclick={openCredit}>{sentence[3]}</a>)
 {/snippet}
 
 {#snippet SimpleExpand(decomp?: IChineseCharDecomposition)}
@@ -263,6 +318,24 @@
 {/snippet}
 
 <style>
+    .example-sentences {
+        margin: 1em 0;
+    }
+    .example-sentences ul {
+        display: grid;
+        gap: 0.75em;
+        margin: 0.4em 0 0;
+        padding: 0;
+        list-style: none;
+    }
+    .example-mandarin {
+        font-size: 1.2em;
+    }
+    .example-credits {
+        margin-top: 0.15em;
+        font-size: 0.75em;
+        overflow-wrap: anywhere;
+    }
     .char-decomp {
         display: flex;
         flex-direction: row;

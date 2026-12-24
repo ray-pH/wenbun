@@ -6,12 +6,13 @@
     
     export let data: {char?: string, deckId?: string|null};
     
-    let app = new App();
-    let wordlist = new ChineseCharacterWordlist();
+    const app = new App();
+    const wordlist = new ChineseCharacterWordlist();
+    let isReady = false;
     onMount(async () => {
         await app.init(data.deckId ?? null);
         await wordlist.init('zh', false);
-        app = app;
+        isReady = true;
     })
     
     function getDictCharData(char: string) {
@@ -26,14 +27,14 @@
 </script>
 
 <div class="container">
-    {#key app}
+    {#if isReady}
         <ZhDict
             charData={getDictCharData(data.char ?? "")} 
             wordlist={wordlist}
             toneColors={app.getChineseToneColorArray()}
             zhReading={app.getConfig(data.deckId ?? null).zh.mandarinReading}
         ></ZhDict>
-    {/key}
+    {/if}
 </div>
 
 <style>

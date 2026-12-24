@@ -13,23 +13,30 @@
     let isDone = false;
     let isCoreDataHealthy = false;
     let isAudioDataHealthy = false;
+    let isUpdatingCoreData = false;
+    let coreDataError = false;
     let fileManager = new WebFileManager();
     let storageUsage = 0;
     
     async function checkHealth(){
-        const resp = await fetch(`${base}/wenbun-assets/manifest.txt`);
-        const text = await resp.text();
-        const lines = text.split("\n").map((l) => l.trim()).filter(Boolean);
-        const files = lines.map((line) => {
-            const [, file] = line.split(/\s+/);
-            const clean = file.startsWith("./") ? file.slice(2) : file;
-            return `${base}/wenbun-assets/${clean}`;
-        });
-        const results = await Promise.all(
-            files.map(f => caches.match(f))
-        );
-        
-        isCoreDataHealthy = results.every(r => r !== undefined);
+        if (!isTauri()) {
+            try {
+                const manifestUrl = `${base}/wenbun-assets/manifest.txt`;
+                const manifest = await fetch(manifestUrl);
+                if (!manifest.ok) throw new Error(`Asset manifest request failed: ${manifest.status}`);
+                const text = await manifest.text();
+                const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
+                const hash = Array.from(new Uint8Array(digest).slice(0, 8), byte => byte.toString(16).padStart(2, "0")).join("");
+                const cacheName = await caches.match(manifestUrl, { cacheName: `wenbun-cache-v2-${hash}` })
+                    ? `wenbun-cache-v2-${hash}` : `wenbun-cache-${hash}`;
+                const files = text.trim().split(/\r?\n/).map(line => line.split(/ [ *]\.\//, 2)[1]);
+                const keys = [...files, 'hanzi-writer-data/done'];
+                const results = await Promise.all(keys.map(file => caches.match(`${base}/wenbun-assets/${file}`, { cacheName })));
+                isCoreDataHealthy = results.every(Boolean);
+            } catch {
+                isCoreDataHealthy = false;
+            }
+        }
         isAudioDataHealthy = await caches.has("wenbun-audio");
         
         const estimate = await navigator.storage.estimate();
@@ -39,18 +46,12 @@
         isDone = true;
     }
     
-    navigator.serviceWorker.addEventListener("message", (event) => {
-        if (event.data.type === "CACHE_FINISH") {
-            checkHealth();
-        }
-    });
-    
-    function redownloadData() {
-        if (isCoreDataHealthy) {
-            const confirm = window.confirm("Your data seems to be healthy. Are you sure you want to redownload the data?");
-            if (!confirm) return;
-        }
-        navigator.serviceWorker.controller?.postMessage({ type: "PRECACHE_ASSETS", force: true });
+    function updateCoreData() {
+        const controller = navigator.serviceWorker?.controller;
+        coreDataError = !controller;
+        if (!controller) return;
+        isUpdatingCoreData = true;
+        controller.postMessage({ type: "PRECACHE_ASSETS" });
     }
     
     async function clearCoreData() {
@@ -132,8 +133,19 @@
         await checkHealth();
     }
 
-    onMount(async () => {
-        checkHealth();
+    onMount(() => {
+        function onCacheMessage(event: MessageEvent) {
+            if (event.data?.type === "CACHE_START") isUpdatingCoreData = true;
+            if (event.data?.type === "CACHE_FINISH" || event.data?.type === "CACHE_ERROR") {
+                if (isUpdatingCoreData) coreDataError = event.data.type === "CACHE_ERROR";
+                isUpdatingCoreData = false;
+                void checkHealth();
+            }
+        }
+        const serviceWorker = navigator.serviceWorker;
+        serviceWorker?.addEventListener("message", onCacheMessage);
+        void checkHealth();
+        return () => serviceWorker?.removeEventListener("message", onCacheMessage);
     });
 </script>
 
@@ -150,28 +162,26 @@
     {#if !isTauri()}
         <div>
             <span>Offline Data Status:</span>
-            {#if !isDone}
+            {#if !isDone || isUpdatingCoreData}
                 <span><Loading/></span>
             {:else}
                 <span class:healthy={isCoreDataHealthy} class:unhealthy={!isCoreDataHealthy}>
                     {isCoreDataHealthy ? "Available Offline" : "Missing"}
                 </span> 
-                {#if !isCoreDataHealthy}
-                    <div class="note">
-                        *Please redownload the data again
-                    </div>
-                {/if}
+            {/if}
+            {#if coreDataError}
+                <div class="note" role="status">Couldn’t update offline data. Try again when connected.</div>
             {/if}
         </div>
-        <button class="button" onclick={() => redownloadData()}>
+        <button class="button" onclick={updateCoreData} disabled={isUpdatingCoreData}>
             <i class="fa-solid fa-download"></i>&nbsp;
-            Install Core Data
+            {isCoreDataHealthy ? "Check for Core Data Updates" : "Install Core Data"}
         </button>
         <button class="button" disabled>
             <i class="fa-solid fa-upload"></i>&nbsp;
             Manually upload Core Data zip file
         </button>
-        <button class="button danger-button" onclick={() => clearCoreData()}>
+        <button class="button danger-button" onclick={() => clearCoreData()} disabled={isUpdatingCoreData}>
             <i class="fa-solid fa-trash"></i>&nbsp;
             Clear Core Data
         </button>

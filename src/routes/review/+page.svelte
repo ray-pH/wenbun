@@ -518,6 +518,7 @@
             zhReading={app.getConfig(metaDeckId).zh.mandarinReading}
             isShowPlecoLink={app.getConfig(metaDeckId).isShowPlecoLink}
             isShowDongLink={app.getConfig(metaDeckId).isShowDongLink}
+            showExamples={showDictModal}
         ></ZhDict>
     {/if}
 </SlideablePopup>

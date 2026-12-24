@@ -181,6 +181,7 @@
         zhReading={app.getConfig(null).zh.mandarinReading}
         isShowPlecoLink={app.getConfig(null).isShowPlecoLink}
         isShowDongLink={app.getConfig(null).isShowDongLink}
+        showExamples={showDictModal}
     />
 </SlideablePopup>
 
