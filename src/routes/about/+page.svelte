@@ -28,6 +28,17 @@
     <div class="changelog-container">
         Changelog
 
+        <h4>v0.31.0 (2026-12-24)</h4>
+        <ul>
+            <li>
+                <b>Dictionary Example Sentences:</b> Show up to two Mandarin sentences with English translations, pinyin, and tone colors. Find them in the dictionary and in the dictionary popup during review.
+                <ul>
+                    <li>Turn examples, pinyin, and tone colors on or off independently in <b>Settings → Dictionary</b>. All three are on by default and can be overridden per deck.</li>
+                </ul>
+            </li>
+            <li>Improved <b>offline data</b> downloads.</li>
+        </ul>
+
         <h4>v0.30.1 (2026-11-29)</h4>
         <ul>
             <li><b>Tone Lab</b>: Add live microphone mode and make minor improvements.</li>

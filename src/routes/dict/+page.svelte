@@ -34,6 +34,7 @@
             wordlist={wordlist}
             toneColors={app.getChineseToneColorArray()}
             zhReading={config.zh.mandarinReading}
+            showExamples={config.showExampleSentences}
             showExampleSentencePinyin={config.showExampleSentencePinyin}
             exampleToneColors={config.colorExampleSentencesByTone ? config.zh.toneColors : undefined}
         ></ZhDict>

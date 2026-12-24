@@ -238,6 +238,10 @@ export const SETTINGS_LABEL_DATA = {
         label: "Show Dong Link",
         help: "When enabled, a link to open Dong-Chinese's dictionary will be shown on the dictionary.",
     },
+    showExampleSentences: {
+        label: "Show Example Sentences",
+        help: "Display Mandarin example sentences in the dictionary.",
+    },
     showExampleSentencePinyin: {
         label: "Show Example Sentence Pinyin",
         help: "Display pinyin below Mandarin example sentences.",

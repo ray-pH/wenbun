@@ -136,6 +136,7 @@ export interface WenbunConfig {
     // Dictionary
     isShowPlecoLink?: boolean;
     isShowDongLink?: boolean;
+    showExampleSentences?: boolean;
     showExampleSentencePinyin?: boolean;
     colorExampleSentencesByTone?: boolean;
     
@@ -194,6 +195,7 @@ const DEFAULT_CONFIG: DeepRequired<WenbunConfig> = {
     
     isShowPlecoLink: false,
     isShowDongLink: false,
+    showExampleSentences: true,
     showExampleSentencePinyin: true,
     colorExampleSentencesByTone: true,
     

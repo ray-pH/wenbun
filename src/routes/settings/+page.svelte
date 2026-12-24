@@ -647,6 +647,9 @@
                 <SettingsItem key="isShowDongLink" {searchQuery} keywords="dictionary lookup chinese" {...deckSettingsItemProps}>
                     <input type="checkbox" bind:checked={config.isShowDongLink}>
                 </SettingsItem>
+                <SettingsItem key="showExampleSentences" {searchQuery} keywords="dictionary Mandarin examples" {...deckSettingsItemProps}>
+                    <input type="checkbox" bind:checked={config.showExampleSentences}>
+                </SettingsItem>
                 <SettingsItem key="showExampleSentencePinyin" {searchQuery} keywords="dictionary example pronunciation" {...deckSettingsItemProps}>
                     <input type="checkbox" bind:checked={config.showExampleSentencePinyin}>
                 </SettingsItem>

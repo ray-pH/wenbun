@@ -519,7 +519,7 @@
             zhReading={config.zh.mandarinReading}
             isShowPlecoLink={config.isShowPlecoLink}
             isShowDongLink={config.isShowDongLink}
-            showExamples={showDictModal}
+            showExamples={showDictModal && config.showExampleSentences}
             showExampleSentencePinyin={config.showExampleSentencePinyin}
             exampleToneColors={config.colorExampleSentencesByTone ? config.zh.toneColors : undefined}
         ></ZhDict>
