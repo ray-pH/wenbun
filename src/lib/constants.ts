@@ -49,7 +49,7 @@ const variants = [
 ];
 
 export const DeckFilters = variants.map(variant => variant.label);
-export const DeckInfo: BuiltinDeck[] = variants.flatMap(variant =>
+export const DeckInfo: (Omit<BuiltinDeck, "src"> & {src?: string})[] = variants.flatMap(variant =>
     MainDeckInfo.map(deck => ({
         ...deck,
         id: deck.id + variant.suffix,

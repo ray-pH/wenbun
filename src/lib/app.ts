@@ -1,3 +1,4 @@
+import { assignSchedule, indexWords, wordKey } from "./wordSync";
 import * as FSRS from "ts-fsrs"
 import { dateDiffFormatted, generateRandomString, getDaysSinceEpochLocal, getDeckFilename, getDefaultDeckInfo, getKeysRecursive, isBuiltinDeck, loadDeck, semverBiggerThan, sum, takeRandom, type DeepPartial, type DeepRequired } from "./util"
 import { getNow as getSimulatedNow } from "./simulateDate";
@@ -70,6 +71,8 @@ export interface OverMaximumIntervalCard {
 }
 
 export interface DeckData {
+    wordSync?: boolean;
+    independentWords?: number[];
     label?: string;
     deck: string[];
     tags: string[];
@@ -226,6 +229,8 @@ type AutoReviewGradeLog = {
 }
 
 export interface ProfileDataMeta {
+    wordSyncIntroduced?: boolean;
+    wordSyncPaused?: boolean;
     _profileVersion?: number,
     clientVersion?: string, // semver
     modifiedAt?: string,
@@ -252,6 +257,9 @@ export enum DeckView {
 }
 
 export class App {
+    private wordIndex?: ReturnType<typeof indexWords>;
+
+    invalidateWordIndex() { this.wordIndex = undefined; }
     decks: string[] = [];
     deckData: Record<string, DeckData> = {};
     config: WenbunConfig = DEFAULT_CONFIG;
@@ -402,6 +410,7 @@ export class App {
     }
     
     async load() {
+        this.invalidateWordIndex();
         const [decks, deckData, config, reviewLogs, autoReviewGradeLog, meta, lastSyncTime] = await Promise.all([
             this.storage.load<string[]>(STORE_KEY_DECKS),
             this.storage.load<Record<string, DeckData>>(STORE_KEY_DECK_DATA),
@@ -454,14 +463,15 @@ export class App {
     }
     
     async isDataChanged(): Promise<boolean> {
-        const [decks, deckData, config, reviewLogs, autoReviewGradeLog] = await Promise.all([
+        const [decks, deckData, config, reviewLogs, autoReviewGradeLog, meta] = await Promise.all([
             this.storage.load<string[]>(STORE_KEY_DECKS),
             this.storage.load<Record<string, DeckData>>(STORE_KEY_DECK_DATA),
             this.storage.load<WenbunConfig>(STORE_KEY_CONFIG),
             this.storage.load<ReviewLog[]>(STORE_KEY_REVIEW_LOGS),
             this.storage.load<AutoReviewGradeLog[]>(STORE_KEY_AUTO_REVIEW_GRADE_LOG),
+            this.storage.load<ProfileDataMeta>(STORE_KEY_META),
         ]);
-        return !_.isEqual(this.decks, decks) ||
+        return !_.isEqual(this.meta, meta) || !_.isEqual(this.decks, decks) ||
             !_.isEqual(this.deckData, deckData) ||
             !_.isEqual(this.config, config) ||
             !_.isEqual(this.reviewLogs, reviewLogs) ||
@@ -490,6 +500,7 @@ export class App {
         }
     }
     async tryImportProfile(profileData: any, includeReviewLogs = true, skipSync = false): Promise<boolean> {
+        this.invalidateWordIndex();
         // TODO: handle profile versioning
         // TODO: backup data
         // TODO: ensure structure
@@ -574,6 +585,7 @@ export class App {
     }
     
     addDeck(deckLabel: string, deckData: DeckData, deckId?: string) {
+        this.invalidateWordIndex();
         if (!deckId) deckId = this.generateNewDeckId();
         deckData.label = deckLabel;
         this.deckData[deckId] = deckData;
@@ -583,6 +595,7 @@ export class App {
     }
     
     extendDeck(deckId: string, words: string[], customEntry?: Record<number, {r?: string, m?: string}>, ignoredIds: number[] = []) {
+        this.invalidateWordIndex();
         const deckData = this.deckData[deckId];
         if (!deckData) return;
         if (this.isDeckMeta(deckId)) return;
@@ -606,6 +619,7 @@ export class App {
     }
     
     async deleteDeck(deckId: string, confirmed = false): Promise<void> {
+        this.invalidateWordIndex();
         // confirmed optional parameter added as safety measure
         if (!confirmed) return;
         if (this.decks.includes(deckId)) {
@@ -814,6 +828,13 @@ export class App {
         const fsrs = isPreviouslyStudied ? this.fsrsPrevStudied : this.fsrs;
         const schedulingCards = this.repeatCapped(fsrs, card, date ?? this.getNow());
         this.setCard(deckId, cardId, schedulingCards[grade].card);
+        if (deckData.wordSync && !this.meta.wordSyncPaused && !deckData.independentWords?.includes(cardId)) {
+            this.wordIndex ??= indexWords(this.deckData);
+            const copies = this.wordIndex.get(wordKey(deckData, cardId)) ?? [];
+            for (const copy of copies) {
+                if (copy.deckId !== deckId || copy.cardId !== cardId) assignSchedule(copy, schedulingCards[grade].card);
+            }
+        }
         this.pushReviewLog(deckId, cardId, schedulingCards[grade].log);
         
         // if this is a previously studied card, remove it from the list and increase the count of done today previously studied cards by 1
@@ -1471,6 +1492,7 @@ export class App {
         cardIds.forEach(cardId => this._deleteCardFromDeckData(deckData, cardId));
     }
     _deleteCardFromDeckData(deckData: DeckData, cardId: number) {
+        this.invalidateWordIndex();
         deckData.deck[cardId] = "";
         delete deckData.schedule[cardId];
         deckData.groups.forEach(g => {
@@ -1478,6 +1500,7 @@ export class App {
         });
     }
     modifyCardWord(deckId: string, cardId: number, newWord: string) {
+        this.invalidateWordIndex();
         // only allowed for custom decks
         if (isBuiltinDeck(deckId)) return;
         const deckData = this.deckData[deckId];
@@ -1485,6 +1508,7 @@ export class App {
         deckData.deck[cardId] = newWord;
     }
     addEmptyCard(deckId: string) {
+        this.invalidateWordIndex();
         // only allowed for custom decks
         if (isBuiltinDeck(deckId)) return;
         const deckData = this.deckData[deckId];
@@ -1496,6 +1520,7 @@ export class App {
     }
     
     setCustomEntry(deckId: string, cardId: number, value: string, type: 'reading' | 'meaning'): void {
+        this.invalidateWordIndex();
         const deckData = this.deckData[deckId];
         if (!deckData) return;
         if (!deckData.customEntry) deckData.customEntry = {};
