@@ -9,12 +9,14 @@
     export let label: string;
     export let onClose: () => void;
     export let onAdded: () => void;
+    const revision = app.profileRevision;
     const draft = _.cloneDeep({...app.deckData, [id]: {...deck, wordSync:true}});
     async function apply(enabled: boolean) {
         draft[id].wordSync = enabled;
-        app.deckData = draft;
-        app.addDeck(label, draft[id], id);
-        await app.save(false, true);
+        await app.commitDeckChange(revision,() => {
+            app.deckData = draft;
+            app.addDeck(label, draft[id], id);
+        });
         onAdded();
     }
 </script>

@@ -1,5 +1,6 @@
 <script lang="ts">
     import { type App} from "$lib/app";
+    import { deviceWordDifferences } from "$lib/deviceProgress";
     import Loading from "$lib/components/Loading.svelte";
     import { LoginStatus, SyncMode, type DeckInfoSummary, type SyncConflictInfo } from "$lib/profile";
     import { onMount } from "svelte";
@@ -29,6 +30,20 @@
         }
     }
     
+    let baseDevice: 'local' | 'remote' = 'local';
+    let picked: Record<string,'local'|'remote'> = {};
+    let merging = false;
+    let mergeError = '';
+    $: differences = isSyncConflict && app.profile.conflictRemote ?
+        deviceWordDifferences(app.exportProfile(),app.profile.conflictRemote) : [];
+    async function mergeProgress() {
+        merging = true; mergeError = '';
+        try {
+            await app.profile.resolveWordConflict(app,baseDevice,picked);
+            await updateState();
+        } catch(e) { mergeError = String(e); }
+        finally { merging = false; }
+    }
     function conflictUseRemote() {
         const confirm = window.confirm("Are you sure you want to use the remote version? (This will overwrite your local save)");
         if (!confirm) return;
@@ -89,6 +104,25 @@
         
         {#if isSyncConflict}
             <div class="sync-conflict-container">
+                {#if differences.length}
+                    <h3>Review progress differs between devices</h3>
+                    <p>Choose the schedule for each word. Reviews from both devices are retained.</p>
+                    <label>Decks and settings to use
+                        <select bind:value={baseDevice}><option value="local">This device</option><option value="remote">Other device</option></select>
+                    </label>
+                    <p><button onclick={() => picked = Object.fromEntries(differences.map(d => [d.key,'local']))}>Use this device for all</button>
+                    <button onclick={() => picked = Object.fromEntries(differences.map(d => [d.key,'remote']))}>Use other device for all</button></p>
+                    {#each differences.filter(d => d.left && d.right) as d}
+                        <label style="display:block">{d.word}
+                            <select bind:value={picked[d.key]}><option value="">Choose schedule…</option>
+                                <option value="local">This device · due {new Date(d.left!.due).toLocaleString()} · {d.left!.reps} reviews</option>
+                                <option value="remote">Other device · due {new Date(d.right!.due).toLocaleString()} · {d.right!.reps} reviews</option>
+                            </select>
+                        </label>
+                    {/each}
+                    <button disabled={merging || differences.some(d => d.left && d.right && !picked[d.key])} onclick={mergeProgress}>Save merged progress</button>
+                    {#if mergeError}<p role="alert">{mergeError}</p>{/if}
+                {:else}
                 <div class="warning">
                     <i class="fa-solid fa-triangle-exclamation"></i>
                     Sync Failed, conflict detected. <br>
@@ -145,6 +179,7 @@
                         <i class="fa-solid fa-upload"></i>&nbsp;
                         Use Local
                     </button>
+                {/if}
                 {/if}
             </div>
         {/if}

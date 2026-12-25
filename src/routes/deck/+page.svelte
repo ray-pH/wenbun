@@ -234,7 +234,7 @@
         // as a simple fix, when user go to the deck page where the label is builtin deck id, 
         // we will update the id to the correct one
         const deckData = app.deckData[deckId];
-        if (deckData.label && isBuiltinDeck(deckData.label)) {
+        if (deckData?.label && isBuiltinDeck(deckData.label)) {
             const label = deckData.label;
             // but if the correct id already exist, don't do anything
             if (!!app.deckData[label]) return;
@@ -278,7 +278,20 @@
         showBulkEditModal = true;
     }
     
+    async function resetSelectedProgress() {
+        const copies = new Map<string,ReturnType<App['matchingCopies']>[number]>();
+        for (const id of selections) for (const copy of app.matchingCopies(deckId,id)) {
+            copies.set(JSON.stringify([copy.deckId,copy.cardId]),copy);
+        }
+        const deckCount = new Set([...copies.values()].map(copy => copy.deckId)).size;
+        if (!window.confirm(`Reset the review schedule for ${copies.size} cards across ${deckCount} decks? Past reviews stay in your history.`)) return;
+        app.clearCardSchedules([...copies.values()]);
+        await app.save();
+        app = app;
+    }
     const rightbuttonActions = [
+        { icon: 'fa fa-solid fa-rotate-left', label: 'Reset review progress', onclick: resetSelectedProgress,
+            isDisabled: () => selections.size === 0 },
         { icon: 'fa fa-solid fa-chalkboard-user', label: 'Start extra study', onclick: () => startExtraStudy(),
             isDisabled: () => selections.size == 0,
         },

@@ -175,6 +175,10 @@
     
     function characterWriterDataFromId(id: number): CharacterWriterData | undefined {
         const word = app.getCardWord(currentDeckId, id);
+        const deck = app.deckData[currentDeckId];
+        const custom = deck.customEntry?.[id];
+        const reading = custom?.r ?? (isZhCantonese ? undefined : deck.syllabusSenses?.[id]?.reading);
+        wordlist.registerCustomEntryDict({[word]:{reading,meaning:custom?.m}});
         const config = app.getConfig(metaDeckId);
         return wordlist.getCharacterWriterData(word, {
             convertToTraditional: isZhTraditional,
@@ -232,10 +236,29 @@
             onAcceptGrade: acceptAutoGrade,
         });
     }
+    let canUndo = false, savingGrade = false;
     async function onReviewButtonClick(grade: FSRS.Grade) {
-        app.rateCard(currentDeckId, currentCardId!, grade);
-        await app.save();
-        nextCard();
+        if (savingGrade || currentCardId === undefined) return;
+        savingGrade = true;
+        try {
+            app.rateCard(currentDeckId,currentCardId,grade);
+            await app.save();
+            canUndo = true;
+            nextCard();
+        } catch (error) {
+            window.alert(String(error));
+            window.location.reload();
+        } finally { savingGrade = false; }
+    }
+    async function undoReview() {
+        if (savingGrade || !canUndo) return;
+        canUndo = false;
+        if (!app.undoLastReview()) return;
+        try {
+            await app.save();
+            isDoneToday = false;
+            nextCard();
+        } catch(error) { window.alert(String(error)); window.location.reload(); }
     }
     function getReviewButtonClass(grade: FSRS.Grade): string {
         switch (grade) {
@@ -264,9 +287,7 @@
     
     async function acceptAutoGrade() {
         app.storeAutoGradeLog(autoReviewData.correctStrokeCount, autoReviewData.incorrectStrokeCount, autoGrade!);
-        app.rateCard(currentDeckId, currentCardId!, autoGrade!);
-        await app.save();
-        nextCard();
+        await onReviewButtonClick(autoGrade!);
     }
     function onManualChangeToAutoGrade(grade: FSRS.Grade) {
         autoGrade = grade;
@@ -371,6 +392,7 @@
 
 <TopBar title={title} deckId={metaDeckId}></TopBar>
 <div class="container">
+    {#if canUndo}<button class="button" disabled={savingGrade} onclick={undoReview}>Undo last review</button>{/if}
     {#if isDoneToday} 
         <div style="margin-top: 2em">You have done today's review.</div>
         <div class="bottom-container">

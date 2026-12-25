@@ -1,5 +1,5 @@
 <script lang="ts">
-    import {DeckInfo} from '../constants';
+    import {DeckInfo,getDeckSuccessor} from '../constants';
     import {loadDeck} from '../util';
     import type {App, DeckData} from '../app';
     import {mapOldCards, mergeEdition, type MergeChoice} from '../deckMigration';
@@ -10,7 +10,8 @@
     export let id: string;
     export let onDone: (id: string) => void;
     const info = DeckInfo.find(d => d.id === id);
-    const next = DeckInfo.find(d => d.id === info?.new_version);
+    const next = getDeckSuccessor(id);
+    let revision: number;
     let destination: DeckData;
     let oldWords = new Set<string>(), newWords = new Set<string>();
     let categories: {label:string,words:string[]}[] = [];
@@ -18,9 +19,11 @@
     let choices: Record<number,MergeChoice> = {};
     let draft: Record<string,DeckData> | undefined;
     let ids: number[] = [];
+    let prefersSync = true;
     let open = false, busy = false, error = '';
     async function preview() {
         if (!next || !info || busy) return;
+        revision = app.profileRevision;
         busy = true;
         try {
             const peers = DeckInfo.filter(d => d.id.includes('_2026') && _.isEqual(d.tags,next.tags));
@@ -40,9 +43,12 @@
                 {label:'Move to another level', words:original.filter(w=>!newWords.has(w) && elsewhere.has(w))},
                 {label:'Leave the syllabus', words:original.filter(w=>!elsewhere.has(w))},
             ];
-            destination = app.deckData[next.id] ?? app.getInitDeckData(words,next.tags ?? []);
+            const loaded = app.deckData[next.id] ?? await app.getInitDeckDataById(next.id);
+            if (!loaded) throw new Error('Unable to load this deck.');
+            destination = loaded;
             conflicts = mapOldCards(app.deckData[id],destination).conflicts;
-            choices = {}; open = true; error = '';
+            choices = Object.fromEntries(conflicts.filter(c => destination.syllabusSenses?.[c.targetId]).map(c => [c.oldId,'both']));
+            open = true; error = '';
         } catch(e) {error = String(e);}
         finally {busy = false;}
     }
@@ -52,26 +58,29 @@
         ids = merged.ids;
         const decks = _.cloneDeep(app.deckData);
         delete decks[id];
+        prefersSync = merged.target.wordSync !== false;
+        merged.target.wordSync = true;
         decks[next.id] = merged.target;
         draft = decks;
         open = false;
     }
     async function apply(enabled:boolean) {
         if (!draft || !next) return;
-        draft[next.id].wordSync = enabled;
+        draft[next.id].wordSync = app.meta.wordSyncPaused ? prefersSync : enabled;
         for (const data of Object.values(draft)) {
             if (data.subDeckIds) data.subDeckIds = [...new Set(data.subDeckIds.map(sub => sub === id ? next.id : sub))];
         }
-        app.deckData = draft;
-        app.decks = [...new Set(app.decks.map(d => d === id ? next.id : d))];
-        app.reviewLogs = app.reviewLogs.map(log => log.deckId === id && ids[log.cardId] !== undefined ?
-            {...log, deckId:next.id, cardId:ids[log.cardId]} : log);
-        app.invalidateWordIndex();
-        await app.save(false,true);
+        const decks = draft;
+        await app.commitDeckChange(revision,() => {
+            app.deckData = decks;
+            app.decks = [...new Set(app.decks.map(d => d === id ? next.id : d))];
+            app.reviewLogs = app.reviewLogs.map(log => log.deckId === id && ids[log.cardId] !== undefined ?
+                {...log, deckId:next.id, cardId:ids[log.cardId]} : log);
+        });
         onDone(next.id);
     }
 </script>
-{#if next}
+{#if next && app.deckData[id]}
     <aside><strong>New version available</strong><span>2026 exam syllabus</span>
         <button disabled={busy} onclick={preview}>Preview update</button></aside>
     {#if error}<p role="alert">{error}</p>{/if}
@@ -86,7 +95,8 @@
             {#if conflicts.length}
                 <h3>Choose which progress or edits to keep</h3>
                 <button onclick={() => choices = Object.fromEntries(conflicts.map(c => [c.oldId,'both']))}>Keep both copies for all</button>
-                {#each conflicts as c}<label>{c.word}
+                {#each conflicts as c}<label>{c.word} · {destination.syllabusSenses?.[c.targetId]?.reading || destination.customEntry?.[c.targetId]?.r || ''}
+                    <small>Previous: {app.deckData[id].schedule[c.oldId]?.reps ?? 0} reviews · 2026: {destination.schedule[c.targetId]?.reps ?? 0} reviews</small>
                     <select bind:value={choices[c.oldId]}><option value="">Choose…</option><option value="current">Use installed 2026 copy</option><option value="previous">Use previous edition</option><option value="both">Keep both independently</option></select>
                 </label>{/each}
             {/if}
@@ -96,7 +106,7 @@
     {/if}
     {#if draft}
         <SyncPreview decks={draft} focusId={next.id} heading="Confirm deck update" paused={!!app.meta.wordSyncPaused}
-            enabled={draft[next.id].wordSync !== false && !app.meta.wordSyncPaused} onClose={() => draft = undefined} onApply={apply}/>
+            enabled={prefersSync && !app.meta.wordSyncPaused} onClose={() => draft = undefined} onApply={apply}/>
     {/if}
 {/if}
 <style>

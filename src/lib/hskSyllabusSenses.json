@@ -1,0 +1,1031 @@
+{
+  "hsk1-v3.0_2026": {
+    "9": {
+      "entry": 10,
+      "reading": "běn",
+      "usage": "量"
+    },
+    "32": {
+      "entry": 33,
+      "reading": "diǎn",
+      "usage": "量、（名）"
+    },
+    "66": {
+      "entry": 67,
+      "reading": "hái",
+      "usage": "副"
+    },
+    "70": {
+      "entry": 71,
+      "reading": "hǎo",
+      "usage": "形、（副）、（动）"
+    },
+    "77": {
+      "entry": 78,
+      "reading": "hé",
+      "usage": "介、连"
+    },
+    "81": {
+      "entry": 82,
+      "reading": "huì",
+      "usage": "动"
+    },
+    "98": {
+      "entry": 99,
+      "reading": "kàn",
+      "usage": "动"
+    },
+    "110": {
+      "entry": 111,
+      "reading": "liǎng",
+      "usage": "数"
+    },
+    "217": {
+      "entry": 218,
+      "reading": "wèi",
+      "usage": "叹"
+    },
+    "286": {
+      "entry": 287,
+      "reading": "zhī",
+      "usage": "量"
+    }
+  },
+  "hsk2-v3.0_2026": {
+    "0": {
+      "entry": 301,
+      "reading": "a",
+      "usage": "助"
+    },
+    "10": {
+      "entry": 311,
+      "reading": "bié",
+      "usage": "副"
+    },
+    "13": {
+      "entry": 314,
+      "reading": "cháng",
+      "usage": "形"
+    },
+    "26": {
+      "entry": 327,
+      "reading": "dǎ",
+      "usage": "动"
+    },
+    "31": {
+      "entry": 332,
+      "reading": "de",
+      "usage": "助"
+    },
+    "32": {
+      "entry": 333,
+      "reading": "de",
+      "usage": "助"
+    },
+    "33": {
+      "entry": 334,
+      "reading": "děng",
+      "usage": "动、（介）"
+    },
+    "35": {
+      "entry": 336,
+      "reading": "diǎn",
+      "usage": "动、（名、量）"
+    },
+    "46": {
+      "entry": 347,
+      "reading": "guò",
+      "usage": "动"
+    },
+    "49": {
+      "entry": 350,
+      "reading": "guòqù",
+      "usage": "动"
+    },
+    "50": {
+      "entry": 351,
+      "reading": "guo",
+      "usage": "助"
+    },
+    "56": {
+      "entry": 357,
+      "reading": "huā",
+      "usage": "动"
+    },
+    "57": {
+      "entry": 358,
+      "reading": "huā",
+      "usage": "名、（形）"
+    },
+    "102": {
+      "entry": 403,
+      "reading": "miàn",
+      "usage": "后缀、（动、名、量）"
+    },
+    "144": {
+      "entry": 445,
+      "reading": "tóu",
+      "usage": "名、（量）、（形）"
+    },
+    "185": {
+      "entry": 486,
+      "reading": "zhàn",
+      "usage": "名"
+    },
+    "189": {
+      "entry": 490,
+      "reading": "zhe",
+      "usage": "助"
+    }
+  },
+  "hsk3-v3.0_2026": {
+    "43": {
+      "entry": 544,
+      "reading": "cái",
+      "usage": "副"
+    },
+    "82": {
+      "entry": 583,
+      "reading": "dé",
+      "usage": "动"
+    },
+    "86": {
+      "entry": 587,
+      "reading": "děi",
+      "usage": "动"
+    },
+    "88": {
+      "entry": 589,
+      "reading": "dì",
+      "usage": "名"
+    },
+    "90": {
+      "entry": 591,
+      "reading": "dìfang",
+      "usage": "名"
+    },
+    "134": {
+      "entry": 635,
+      "reading": "gāi",
+      "usage": "动"
+    },
+    "139": {
+      "entry": 640,
+      "reading": "gàn",
+      "usage": "动"
+    },
+    "159": {
+      "entry": 660,
+      "reading": "guòqù",
+      "usage": "名"
+    },
+    "177": {
+      "entry": 678,
+      "reading": "huán",
+      "usage": "动"
+    },
+    "182": {
+      "entry": 683,
+      "reading": "huì",
+      "usage": "名"
+    },
+    "224": {
+      "entry": 725,
+      "reading": "kǎ",
+      "usage": "名"
+    },
+    "374": {
+      "entry": 875,
+      "reading": "wèi",
+      "usage": "介"
+    },
+    "407": {
+      "entry": 908,
+      "reading": "xíng",
+      "usage": "动、形"
+    },
+    "465": {
+      "entry": 966,
+      "reading": "zhàn",
+      "usage": "动"
+    },
+    "467": {
+      "entry": 968,
+      "reading": "zhǎng",
+      "usage": "动、后缀"
+    },
+    "474": {
+      "entry": 975,
+      "reading": "zhǐ",
+      "usage": "副"
+    },
+    "480": {
+      "entry": 981,
+      "reading": "zhōng",
+      "usage": "名"
+    },
+    "483": {
+      "entry": 984,
+      "reading": "zhǒng",
+      "usage": "量"
+    }
+  },
+  "hsk4-v3.0_2026": {
+    "0": {
+      "entry": 1001,
+      "reading": "ā",
+      "usage": "叹"
+    },
+    "19": {
+      "entry": 1020,
+      "reading": "bēi",
+      "usage": "动"
+    },
+    "77": {
+      "entry": 1078,
+      "reading": "chéng",
+      "usage": "动"
+    },
+    "85": {
+      "entry": 1086,
+      "reading": "chóng",
+      "usage": "副、（动）"
+    },
+    "130": {
+      "entry": 1131,
+      "reading": "dāi",
+      "usage": "动"
+    },
+    "134": {
+      "entry": 1135,
+      "reading": "dāng",
+      "usage": "动、介"
+    },
+    "138": {
+      "entry": 1139,
+      "reading": "dào",
+      "usage": "动、（副）"
+    },
+    "146": {
+      "entry": 1147,
+      "reading": "děng",
+      "usage": "助、（名、量）"
+    },
+    "219": {
+      "entry": 1220,
+      "reading": "gān",
+      "usage": "形、（名）"
+    },
+    "381": {
+      "entry": 1382,
+      "reading": "jiéguǒ",
+      "usage": "名、连"
+    },
+    "435": {
+      "entry": 1436,
+      "reading": "kōng",
+      "usage": "形、（副）"
+    },
+    "438": {
+      "entry": 1439,
+      "reading": "kòng",
+      "usage": "动、形、名"
+    },
+    "471": {
+      "entry": 1472,
+      "reading": "liáng",
+      "usage": "动"
+    },
+    "472": {
+      "entry": 1473,
+      "reading": "liǎng",
+      "usage": "量"
+    },
+    "492": {
+      "entry": 1493,
+      "reading": "luò",
+      "usage": "动"
+    },
+    "645": {
+      "entry": 1646,
+      "reading": "shēng",
+      "usage": "动"
+    },
+    "646": {
+      "entry": 1647,
+      "reading": "shēng",
+      "usage": "形、（副）"
+    },
+    "649": {
+      "entry": 1650,
+      "reading": "shěng",
+      "usage": "名"
+    },
+    "690": {
+      "entry": 1691,
+      "reading": "shù",
+      "usage": "名、数"
+    },
+    "770": {
+      "entry": 1771,
+      "reading": "wéi",
+      "usage": "动"
+    },
+    "923": {
+      "entry": 1924,
+      "reading": "zháo",
+      "usage": "动"
+    },
+    "937": {
+      "entry": 1938,
+      "reading": "zhī",
+      "usage": "助"
+    },
+    "958": {
+      "entry": 1959,
+      "reading": "zhòng",
+      "usage": "动"
+    },
+    "959": {
+      "entry": 1960,
+      "reading": "zhòng",
+      "usage": "名、形"
+    },
+    "969": {
+      "entry": 1970,
+      "reading": "zhuǎn",
+      "usage": "动"
+    },
+    "971": {
+      "entry": 1972,
+      "reading": "zhuǎnjī",
+      "usage": "动"
+    },
+    "995": {
+      "entry": 1996,
+      "reading": "zuòwéi",
+      "usage": "动、介"
+    }
+  },
+  "hsk5-v3.0_2026": {
+    "35": {
+      "entry": 2036,
+      "reading": "bèi",
+      "usage": "名、动、形"
+    },
+    "39": {
+      "entry": 2040,
+      "reading": "běn",
+      "usage": "副、代"
+    },
+    "65": {
+      "entry": 2066,
+      "reading": "bié",
+      "usage": "动"
+    },
+    "82": {
+      "entry": 2083,
+      "reading": "cái",
+      "usage": "名"
+    },
+    "131": {
+      "entry": 2132,
+      "reading": "chēng",
+      "usage": "动"
+    },
+    "132": {
+      "entry": 2133,
+      "reading": "chēng",
+      "usage": "动"
+    },
+    "142": {
+      "entry": 2143,
+      "reading": "chéngnián",
+      "usage": "动"
+    },
+    "157": {
+      "entry": 2158,
+      "reading": "chōng",
+      "usage": "动"
+    },
+    "178": {
+      "entry": 2179,
+      "reading": "chǔ",
+      "usage": "动"
+    },
+    "181": {
+      "entry": 2182,
+      "reading": "chù",
+      "usage": "名"
+    },
+    "182": {
+      "entry": 2183,
+      "reading": "chuán",
+      "usage": "动"
+    },
+    "249": {
+      "entry": 2250,
+      "reading": "dàng",
+      "usage": "动"
+    },
+    "252": {
+      "entry": 2253,
+      "reading": "dǎo",
+      "usage": "动"
+    },
+    "283": {
+      "entry": 2284,
+      "reading": "diào",
+      "usage": "动"
+    },
+    "368": {
+      "entry": 2369,
+      "reading": "fù",
+      "usage": "量"
+    },
+    "466": {
+      "entry": 2467,
+      "reading": "háng",
+      "usage": "名、量"
+    },
+    "471": {
+      "entry": 2472,
+      "reading": "hào",
+      "usage": "动"
+    },
+    "495": {
+      "entry": 2496,
+      "reading": "huá",
+      "usage": "动"
+    },
+    "538": {
+      "entry": 2539,
+      "reading": "jì",
+      "usage": "动"
+    },
+    "599": {
+      "entry": 2600,
+      "reading": "jié",
+      "usage": "动、名"
+    },
+    "622": {
+      "entry": 2623,
+      "reading": "jīngshen",
+      "usage": "名、形"
+    },
+    "656": {
+      "entry": 2657,
+      "reading": "kān",
+      "usage": "动"
+    },
+    "718": {
+      "entry": 2719,
+      "reading": "liàng",
+      "usage": "名"
+    },
+    "766": {
+      "entry": 2767,
+      "reading": "miàn",
+      "usage": "名"
+    },
+    "778": {
+      "entry": 2779,
+      "reading": "mìng",
+      "usage": "名"
+    },
+    "824": {
+      "entry": 2825,
+      "reading": "pī",
+      "usage": "量"
+    },
+    "825": {
+      "entry": 2826,
+      "reading": "pī",
+      "usage": "动"
+    },
+    "858": {
+      "entry": 2859,
+      "reading": "qiān",
+      "usage": "动"
+    },
+    "948": {
+      "entry": 2949,
+      "reading": "shān",
+      "usage": "动"
+    },
+    "988": {
+      "entry": 2989,
+      "reading": "shēng",
+      "usage": "动"
+    },
+    "997": {
+      "entry": 2998,
+      "reading": "shěng",
+      "usage": "动"
+    },
+    "1062": {
+      "entry": 3063,
+      "reading": "shǔ",
+      "usage": "动"
+    },
+    "1097": {
+      "entry": 3098,
+      "reading": "suǒ",
+      "usage": "量、名"
+    },
+    "1127": {
+      "entry": 3128,
+      "reading": "tiāo",
+      "usage": "动"
+    },
+    "1129": {
+      "entry": 3130,
+      "reading": "tiáo",
+      "usage": "动"
+    },
+    "1148": {
+      "entry": 3149,
+      "reading": "tou",
+      "usage": "后缀"
+    },
+    "1183": {
+      "entry": 3184,
+      "reading": "wéi",
+      "usage": "介"
+    },
+    "1194": {
+      "entry": 3195,
+      "reading": "wèi",
+      "usage": "动"
+    },
+    "1225": {
+      "entry": 3226,
+      "reading": "xì",
+      "usage": "名"
+    },
+    "1459": {
+      "entry": 3460,
+      "reading": "zhá",
+      "usage": "动"
+    },
+    "1470": {
+      "entry": 3471,
+      "reading": "zhǎng",
+      "usage": "动"
+    },
+    "1498": {
+      "entry": 3499,
+      "reading": "zhī",
+      "usage": "量"
+    }
+  },
+  "hsk6-v3.0_2026": {
+    "156": {
+      "entry": 3757,
+      "reading": "chéng",
+      "usage": "动"
+    },
+    "178": {
+      "entry": 3779,
+      "reading": "chòng",
+      "usage": "动、介"
+    },
+    "255": {
+      "entry": 3856,
+      "reading": "dài",
+      "usage": "动"
+    },
+    "290": {
+      "entry": 3891,
+      "reading": "dìdao",
+      "usage": "形"
+    },
+    "291": {
+      "entry": 3892,
+      "reading": "dìfāng",
+      "usage": "名"
+    },
+    "406": {
+      "entry": 4007,
+      "reading": "fù",
+      "usage": "形"
+    },
+    "412": {
+      "entry": 4013,
+      "reading": "gāi",
+      "usage": "代"
+    },
+    "547": {
+      "entry": 4148,
+      "reading": "héng",
+      "usage": "形、动、名"
+    },
+    "566": {
+      "entry": 4167,
+      "reading": "huà",
+      "usage": "动"
+    },
+    "680": {
+      "entry": 4281,
+      "reading": "jiē",
+      "usage": "动"
+    },
+    "681": {
+      "entry": 4282,
+      "reading": "jiēguǒ",
+      "usage": "动"
+    },
+    "705": {
+      "entry": 4306,
+      "reading": "jìn",
+      "usage": "动、（副）"
+    },
+    "740": {
+      "entry": 4341,
+      "reading": "jú",
+      "usage": "量"
+    },
+    "741": {
+      "entry": 4342,
+      "reading": "jú",
+      "usage": "名"
+    },
+    "752": {
+      "entry": 4353,
+      "reading": "juǎn",
+      "usage": "动、名、量"
+    },
+    "753": {
+      "entry": 4354,
+      "reading": "juàn",
+      "usage": "量、名"
+    },
+    "809": {
+      "entry": 4410,
+      "reading": "là",
+      "usage": "动"
+    },
+    "849": {
+      "entry": 4450,
+      "reading": "liào",
+      "usage": "名"
+    },
+    "850": {
+      "entry": 4451,
+      "reading": "liào",
+      "usage": "动"
+    },
+    "860": {
+      "entry": 4461,
+      "reading": "lòu",
+      "usage": "动"
+    },
+    "862": {
+      "entry": 4463,
+      "reading": "lù",
+      "usage": "动"
+    },
+    "872": {
+      "entry": 4473,
+      "reading": "lǜ",
+      "usage": "后缀"
+    },
+    "1078": {
+      "entry": 4679,
+      "reading": "quān",
+      "usage": "名、动"
+    },
+    "1122": {
+      "entry": 4723,
+      "reading": "sǎ",
+      "usage": "动"
+    },
+    "1125": {
+      "entry": 4726,
+      "reading": "sǎn",
+      "usage": "动"
+    },
+    "1127": {
+      "entry": 4728,
+      "reading": "sàn",
+      "usage": "动"
+    },
+    "1141": {
+      "entry": 4742,
+      "reading": "shàn",
+      "usage": "量"
+    },
+    "1168": {
+      "entry": 4769,
+      "reading": "shēng",
+      "usage": "量"
+    },
+    "1253": {
+      "entry": 4854,
+      "reading": "suǒ",
+      "usage": "助"
+    },
+    "1332": {
+      "entry": 4933,
+      "reading": "tǔ",
+      "usage": "动"
+    },
+    "1334": {
+      "entry": 4935,
+      "reading": "tù",
+      "usage": "动"
+    },
+    "1652": {
+      "entry": 5253,
+      "reading": "zé",
+      "usage": "连、（助）"
+    },
+    "1654": {
+      "entry": 5255,
+      "reading": "zhà",
+      "usage": "动"
+    },
+    "1674": {
+      "entry": 5275,
+      "reading": "zhé",
+      "usage": "动"
+    },
+    "1693": {
+      "entry": 5294,
+      "reading": "zhī",
+      "usage": "动"
+    },
+    "1727": {
+      "entry": 5328,
+      "reading": "zhòng",
+      "usage": "动"
+    },
+    "1768": {
+      "entry": 5369,
+      "reading": "zhuàn",
+      "usage": "动"
+    }
+  },
+  "hsk7-v3.0_2026": {
+    "0": {
+      "entry": 5401,
+      "reading": "āi",
+      "usage": "动、介"
+    },
+    "3": {
+      "entry": 5404,
+      "reading": "ái",
+      "usage": "动"
+    },
+    "493": {
+      "entry": 5894,
+      "reading": "chéngnián",
+      "usage": "副"
+    },
+    "713": {
+      "entry": 6114,
+      "reading": "dǎ",
+      "usage": "介"
+    },
+    "744": {
+      "entry": 6145,
+      "reading": "dàyi",
+      "usage": "形"
+    },
+    "745": {
+      "entry": 6146,
+      "reading": "dàyì",
+      "usage": "名"
+    },
+    "759": {
+      "entry": 6160,
+      "reading": "dān",
+      "usage": "动"
+    },
+    "772": {
+      "entry": 6173,
+      "reading": "dàn",
+      "usage": "名、量"
+    },
+    "857": {
+      "entry": 6258,
+      "reading": "dìdào",
+      "usage": "名"
+    },
+    "897": {
+      "entry": 6298,
+      "reading": "diào",
+      "usage": "名"
+    },
+    "1167": {
+      "entry": 6568,
+      "reading": "fěnsī",
+      "usage": "名"
+    },
+    "1168": {
+      "entry": 6569,
+      "reading": "fěnsī",
+      "usage": "名"
+    },
+    "1215": {
+      "entry": 6616,
+      "reading": "féng",
+      "usage": "动"
+    },
+    "1218": {
+      "entry": 6619,
+      "reading": "fèng",
+      "usage": "名"
+    },
+    "1617": {
+      "entry": 7018,
+      "reading": "hé",
+      "usage": "形"
+    },
+    "1657": {
+      "entry": 7058,
+      "reading": "héng",
+      "usage": "形"
+    },
+    "1770": {
+      "entry": 7171,
+      "reading": "huǎng",
+      "usage": "动"
+    },
+    "1774": {
+      "entry": 7175,
+      "reading": "huàng",
+      "usage": "动"
+    },
+    "2129": {
+      "entry": 7530,
+      "reading": "jǐn",
+      "usage": "动、副"
+    },
+    "2177": {
+      "entry": 7578,
+      "reading": "jīngshén",
+      "usage": "名"
+    },
+    "2266": {
+      "entry": 7667,
+      "reading": "juān",
+      "usage": "动"
+    },
+    "2269": {
+      "entry": 7670,
+      "reading": "juàn",
+      "usage": "名"
+    },
+    "2680": {
+      "entry": 8081,
+      "reading": "lù",
+      "usage": "名"
+    },
+    "2718": {
+      "entry": 8119,
+      "reading": "má",
+      "usage": "形"
+    },
+    "2719": {
+      "entry": 8120,
+      "reading": "má",
+      "usage": "名"
+    },
+    "2725": {
+      "entry": 8126,
+      "reading": "mǎ",
+      "usage": "量"
+    },
+    "2726": {
+      "entry": 8127,
+      "reading": "mǎ",
+      "usage": "动"
+    },
+    "2773": {
+      "entry": 8174,
+      "reading": "mēn",
+      "usage": "形、动"
+    },
+    "2777": {
+      "entry": 8178,
+      "reading": "mèn",
+      "usage": "形"
+    },
+    "2778": {
+      "entry": 8179,
+      "reading": "mēng",
+      "usage": "动"
+    },
+    "2779": {
+      "entry": 8180,
+      "reading": "méng",
+      "usage": "动"
+    },
+    "2851": {
+      "entry": 8252,
+      "reading": "mìng",
+      "usage": "动"
+    },
+    "2969": {
+      "entry": 8370,
+      "reading": "níng",
+      "usage": "动"
+    },
+    "2975": {
+      "entry": 8376,
+      "reading": "nǐng",
+      "usage": "动"
+    },
+    "3195": {
+      "entry": 8596,
+      "reading": "qiǎ",
+      "usage": "动、名"
+    },
+    "3201": {
+      "entry": 8602,
+      "reading": "qiān",
+      "usage": "名"
+    },
+    "3243": {
+      "entry": 8644,
+      "reading": "qiāng",
+      "usage": "动"
+    },
+    "3258": {
+      "entry": 8659,
+      "reading": "qiàng",
+      "usage": "动"
+    },
+    "3470": {
+      "entry": 8871,
+      "reading": "sā",
+      "usage": "动"
+    },
+    "3554": {
+      "entry": 8955,
+      "reading": "shé",
+      "usage": "动"
+    },
+    "3800": {
+      "entry": 9201,
+      "reading": "shuài",
+      "usage": "动"
+    },
+    "4043": {
+      "entry": 9444,
+      "reading": "tiǎo",
+      "usage": "动"
+    },
+    "5122": {
+      "entry": 10523,
+      "reading": "zé",
+      "usage": "量"
+    },
+    "5172": {
+      "entry": 10573,
+      "reading": "zhàng",
+      "usage": "动"
+    },
+    "5273": {
+      "entry": 10674,
+      "reading": "zhī",
+      "usage": "代"
+    },
+    "5330": {
+      "entry": 10731,
+      "reading": "zhìfú",
+      "usage": "名"
+    },
+    "5331": {
+      "entry": 10732,
+      "reading": "zhìfú",
+      "usage": "动"
+    },
+    "5443": {
+      "entry": 10844,
+      "reading": "zhuǎnjī",
+      "usage": "名"
+    },
+    "5449": {
+      "entry": 10850,
+      "reading": "zhuàn",
+      "usage": "名"
+    },
+    "5512": {
+      "entry": 10913,
+      "reading": "zìfù",
+      "usage": "动"
+    },
+    "5513": {
+      "entry": 10914,
+      "reading": "zìfù",
+      "usage": "形"
+    },
+    "5593": {
+      "entry": 10994,
+      "reading": "zuòwéi",
+      "usage": "名、动"
+    }
+  }
+}

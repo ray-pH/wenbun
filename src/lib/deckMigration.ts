@@ -19,7 +19,9 @@ export function mapOldCards(old: DeckData, target: DeckData) {
     mapping.forEach((id, oldId) => {
         if (id === undefined) return;
         const a = old.schedule[oldId], b = target.schedule[id];
-        if ((a && b && !_.isEqual(a,b)) ||
+        if ((target.syllabusSenses?.[id] && (a || old.customEntry?.[oldId]) &&
+                old.syllabusSenses?.[oldId]?.entry !== target.syllabusSenses[id].entry) ||
+            (a && b && !_.isEqual(a,b)) ||
             (target.customEntry?.[id] && old.customEntry?.[oldId] &&
                 !_.isEqual(target.customEntry[id], old.customEntry[oldId]))) {
             conflicts.push({oldId,targetId:id,word:old.deck[oldId]});
@@ -47,6 +49,8 @@ export function mergeEdition(old: DeckData, destination: DeckData, oldWords: Set
         ids.push(id);
         if (split && matched !== undefined) { independent.add(id); independent.add(matched); }
         if (old.independentWords?.includes(oldId)) independent.add(id);
+        if (old.linkedWordSenses?.[oldId]) (target.linkedWordSenses ??= {})[id] = old.linkedWordSenses[oldId];
+        if ((split || matched === undefined) && old.syllabusSenses?.[oldId]) (target.syllabusSenses ??= {})[id] = old.syllabusSenses[oldId];
         if (old.ignoredIds?.includes(oldId) || (oldWords.has(word) && !newWords.has(word))) ignored.add(id);
         if (choices[oldId] !== 'current') {
             if (old.schedule[oldId]) target.schedule[id] = _.cloneDeep(old.schedule[oldId]);
@@ -75,7 +79,11 @@ export function mergeEdition(old: DeckData, destination: DeckData, oldWords: Set
         if (!cardIds.length) continue;
         let label = group.label;
         if (target.groups.some(g => g.label === label && _.isEqual(g.cardIds, cardIds))) continue;
-        if (target.groups.some(g => g.label === label)) label += ' (2021 standard)';
+        if (target.groups.some(g => g.label === label)) {
+            label += ' (2021 standard)';
+            let n = 2;
+            while (target.groups.some(g => g.label === label)) label = group.label + ' (2021 standard ' + n++ + ')';
+        }
         target.groups.push({label,cardIds});
     }
     const grouped = new Set(target.groups.flatMap(g => g.cardIds));

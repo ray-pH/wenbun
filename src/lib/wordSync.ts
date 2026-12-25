@@ -34,12 +34,20 @@ export function indexWords(decks: Record<string, DeckData>) {
     return index;
 }
 
+function sense(copy: WordCopy) {
+    const custom = copy.data.customEntry?.[copy.cardId];
+    return JSON.stringify([custom?.r?.trim() ?? '',custom?.m?.trim() ?? '',copy.data.syllabusSenses?.[copy.cardId]?.entry ?? null]);
+}
+
+export function compatibleCopies(source: WordCopy, copies: WordCopy[]) {
+    const sourceSense = sense(source);
+    const approved = source.data.linkedWordSenses?.[source.cardId] === sourceSense;
+    return copies.filter(copy => sense(copy) === sourceSense ||
+        (approved && copy.data.linkedWordSenses?.[copy.cardId] === sense(copy)));
+}
+
 export function hasDifferentSenses(copies: WordCopy[]) {
-    const senses = copies.map(({data, cardId}) => {
-        const custom = data.customEntry?.[cardId];
-        return JSON.stringify([custom?.r?.trim() || '', custom?.m?.trim() || '']);
-    });
-    return new Set(senses).size > 1;
+    return compatibleCopies(copies[0],copies).length !== copies.length;
 }
 
 export function assignSchedule(copy: WordCopy, card: Card) {
@@ -54,8 +62,11 @@ export function scheduleChoices(copies: WordCopy[]) {
 
 export function needsChoice(copies: WordCopy[]) {
     const studied = scheduleChoices(copies);
-    return hasDifferentSenses(copies) || studied.some(copy =>
-        !_.isEqual(copy.data.schedule[copy.cardId], studied[0].data.schedule[studied[0].cardId]));
+    if (hasDifferentSenses(copies)) return true;
+    if (studied.length < 2) return false;
+    const first = JSON.parse(JSON.stringify(studied[0].data.schedule[studied[0].cardId]));
+    return studied.slice(1).some(copy =>
+        !_.isEqual(JSON.parse(JSON.stringify(copy.data.schedule[copy.cardId])), first));
 }
 
 export function reconcileWord(copies: WordCopy[], chosen?: WordCopy | 'independent') {
@@ -66,6 +77,9 @@ export function reconcileWord(copies: WordCopy[], chosen?: WordCopy | 'independe
             if (!data.independentWords.includes(cardId)) data.independentWords.push(cardId);
         }
         return;
+    }
+    if (chosen && hasDifferentSenses(copies)) {
+        for (const copy of copies) (copy.data.linkedWordSenses ??= {})[copy.cardId] = sense(copy);
     }
     const source = chosen ?? scheduleChoices(copies)[0];
     if (!source) return;

@@ -14,7 +14,7 @@ describe('HSK migration and shared progress', () => {
             expect([next.title,next.tags,next.src,next.new_version]).toEqual([d.title,d.tags,d.src!.replace('.txt','_2026.txt'),undefined]);
         }
     });
-    it.each([Rating.Again, Rating.Hard, Rating.Good, Rating.Easy])('keeps ignored card progress across migrations and grades %s', grade => {
+    it.each([Rating.Again, Rating.Hard, Rating.Good, Rating.Easy] as const)('keeps ignored card progress across migrations and grades %s', grade => {
         const app = new App(), old = app.getInitDeckData(['外卖','留','个人'],[]);
         old.wordSync = true;
         old.schedule[0] = createEmptyCard(new Date('2026-04-01'));
@@ -63,5 +63,109 @@ describe('HSK migration and shared progress', () => {
         expect(new Set(result.target.independentWords)).toEqual(new Set([0,1]));
         expect(result.target.customEntry).toEqual({0:{r:'huán'},1:{r:'hái'}});
         expect(dest.deck).toEqual(['还']);
+    });
+});
+
+describe('shared review lifecycle', () => {
+    function fixture() {
+        const app = new App();
+        for (const id of ['first','second','custom']) {
+            const d = app.getInitDeckData(['外卖','测试'],[]);
+            d.wordSync = true; app.deckData[id] = d;
+        }
+        app.deckData.first.ignoredIds = [0];
+        vi.spyOn(app.profile,'uploadReviewLog').mockResolvedValue(true);
+        return app;
+    }
+
+    it('undo restores an ignored donor and local counters, and refuses a stale undo', () => {
+        const a = fixture();
+        a.rateCard('second',0,Rating.Good);
+        expect(a.undoLastReview()).toBe(true);
+        expect(a.deckData.first.ignoredIds).toEqual([0]);
+        expect(a.deckData.first.schedule[0]).toBeUndefined();
+        expect(a.deckData.second.doneTodayNewCardCount).toBe(0);
+        expect(a.reviewLogs[0].undone).toBe(true);
+        a.rateCard('second',0,Rating.Hard);
+        a.deckData.custom.schedule[0].reps++;
+        expect(a.undoLastReview()).toBe(false);
+    });
+
+    it('resets schedules in participating decks while retaining log entries, ignored flags and excluded decks', () => {
+        const a = fixture();
+        a.rateCard('second',0,Rating.Easy);
+        a.deckData.custom.wordSync = false; a.invalidateWordIndex();
+        a.clearCardSchedules(a.matchingCopies('second',0));
+        expect(a.reviewLogs).toHaveLength(1);
+        expect(a.deckData.first.ignoredIds).toEqual([0]);
+        expect(a.deckData.first.schedule[0]).toBeUndefined();
+        expect(a.deckData.custom.schedule[0]).toBeDefined();
+    });
+
+    it('preserves both simultaneous offline reviews and the selected schedule after JSON round trips', async () => {
+        const {mergeDeviceProgress,deviceWordDifferences} = await import('./deviceProgress');
+        const a = fixture(), b = fixture(), at = new Date('2026-12-01T00:00:00Z');
+        a.decks = b.decks = ['first','second','custom'];
+        a.rateCard('second',0,Rating.Hard,at);
+        b.rateCard('custom',0,Rating.Easy,at);
+        const local = a.exportProfile(), remote = JSON.parse(JSON.stringify(b.exportProfile()));
+        const [diff] = deviceWordDifferences(local,remote);
+        expect(diff.word).toBe('外卖');
+        expect(() => mergeDeviceProgress(local,remote,'local',{})).toThrow();
+        const merged = mergeDeviceProgress(local,remote,'local',{[diff.key]:'remote'});
+        expect(merged.reviewLogs).toHaveLength(2);
+        expect(merged.deckData.first.schedule[0]).toEqual(remote.deckData.custom.schedule[0]);
+        expect(merged.deckData.first.ignoredIds).toEqual([0]);
+    });
+
+    it('keeps new homographs independent until the learner explicitly links them', () => {
+        const a = fixture(), left = a.deckData.first, right = a.deckData.second;
+        left.syllabusSenses = {0:{entry:67,reading:'hái',usage:'副'}};
+        right.syllabusSenses = {0:{entry:678,reading:'huán',usage:'动'}};
+        a.rateCard('second',0,Rating.Easy);
+        expect(left.schedule[0]).toBeUndefined();
+        const copies = a.matchingCopies('second',0);
+        expect(copies.map(c => c.deckId)).toEqual(['second']);
+    });
+});
+
+describe('migration ordering and repeatability', () => {
+    it.each([false,true])('carries progress when the destination level is installed first: %s', earlierDestination => {
+        const app = new App();
+        const old = app.getInitDeckData(['外卖','保留','废','个人'],[]);
+        old.wordSync = true; old.schedule[0] = createEmptyCard(new Date('2026-08-10'));
+        old.schedule[1] = createEmptyCard(new Date('2026-12-01')); old.ignoredIds = [1];
+        old.customEntry = {3:{m:'personal'}};
+        const upper = app.getInitDeckData(['新','外卖'],[]); upper.wordSync = true;
+        app.deckData.old = old;
+        if (earlierDestination) {
+            app.deckData.upper = upper;
+            reconcileWord(indexWords(app.deckData).get(wordKey(upper,1))!);
+        }
+        const {target,ids} = mergeEdition(old,app.getInitDeckData(['保留','新'],[]),new Set(old.deck.slice(0,3)),new Set(['保留','新']),false,{});
+        delete app.deckData.old; app.deckData.lower = structuredClone(target); app.deckData.upper = upper;
+        reconcileWord(indexWords(app.deckData).get(wordKey(upper,1))!);
+        expect(upper.schedule[1]).toEqual(old.schedule[0]);
+        expect(new Set(target.ignoredIds)).toEqual(new Set([ids[0],ids[1],ids[2]]));
+        expect(target.customEntry?.[ids[3]]?.m).toBe('personal');
+        expect(app.reviewLogs).toHaveLength(0);
+    });
+
+    it('keeps diverged group memberships while counting each new card once', () => {
+        const app = new App(), old = app.getInitDeckData(['旧','新'],[]), dest = app.getInitDeckData(['新','书'],[]);
+        old.groups=[{label:'Friday',cardIds:[0,1]}]; dest.groups=[{label:'Friday',cardIds:[0]}];
+        const {target} = mergeEdition(old,dest,new Set(old.deck),new Set(dest.deck),true,{});
+        app.deckData.merged=target;
+        expect(target.groups.map(g => g.label)).toContain('Friday (2021 standard)');
+        expect(app.getNewCards('merged')).toEqual([0,1]);
+    });
+
+    it('rejects broken chains and cycles, and returns the immediate valid successor', async () => {
+        const {getDeckSuccessor} = await import('./constants');
+        const create = (id:string,new_version?:string) => ({id,title:id,subtitle:'',new_version});
+        expect(getDeckSuccessor('a',[create('a','b')])).toBeUndefined();
+        expect(getDeckSuccessor('a',[create('a','a')])).toBeUndefined();
+        expect(getDeckSuccessor('a',[create('a','b'),create('b','a')])).toBeUndefined();
+        expect(getDeckSuccessor('a',[create('a','b'),create('b','c'),create('c')])?.id).toBe('b');
     });
 });

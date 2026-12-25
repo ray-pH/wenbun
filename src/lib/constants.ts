@@ -59,6 +59,20 @@ export const DeckInfo: (Omit<BuiltinDeck, "src"> & {src?: string})[] = variants.
     }))
 );
 
+export function getDeckSuccessor(id: string, catalog = DeckInfo) {
+    const seen = new Set([id]);
+    let current = catalog.find(deck => deck.id === id);
+    let successor: typeof current;
+    while (current?.new_version) {
+        if (seen.has(current.new_version)) return undefined;
+        seen.add(current.new_version);
+        current = catalog.find(deck => deck.id === current!.new_version);
+        if (!current) return undefined;
+        successor ??= current;
+    }
+    return successor;
+}
+
 export const CHARACTER_WRITER_DRAWING_WIDTH = 20;
 
 export const ChineseToneColorPalette = {
