@@ -1,11 +1,11 @@
 import { assignSchedule, compatibleCopies, indexWords, wordKey } from "./wordSync";
 import syllabusSenses from "./hskSyllabusSenses.json";
 import * as FSRS from "ts-fsrs"
-import { dateDiffFormatted, generateRandomString, getDaysSinceEpochLocal, getDeckFilename, getDefaultDeckInfo, getKeysRecursive, isBuiltinDeck, loadDeck, semverBiggerThan, sum, takeRandom, type DeepPartial, type DeepRequired } from "./util"
+import { dateDiffFormatted, generateRandomString, getDaysSinceEpochLocal, getDeckFilename, getKeysRecursive, isBuiltinDeck, loadDeck, semverBiggerThan, sum, takeRandom, type DeepPartial, type DeepRequired } from "./util"
 import { getNow as getSimulatedNow } from "./simulateDate";
 import { BrowserIndexedDBStorage, type IStorage, TauriStorage } from "./storage";
 import _, { reduce } from "lodash";
-import { ChineseToneColorPalette, DECK_TAGS, DeckInfo, DEFAULT_FSRS_PARAM } from "./constants";
+import { ChineseToneColorPalette, DECK_TAGS, DeckInfo, deckSubtitle, hasMixedHskEditions, DEFAULT_FSRS_PARAM } from "./constants";
 import { isTauri } from "@tauri-apps/api/core";
 import { WebFileManager, type IFileManager } from "./fileManager";
 import { ChineseMandarinReading } from "./chinese";
@@ -1529,7 +1529,9 @@ export class App {
     }
     getDeckInfo(deckId: string): typeof DeckInfo[number] {
         const deckData = this.deckData[deckId];
-        return DeckInfo.find((s) => s.id === deckId) ?? { 
+        const builtin = DeckInfo.find(deck => deck.id === deckId);
+        if (builtin) return {...builtin, subtitle: deckSubtitle(builtin, hasMixedHskEditions(this.decks))};
+        return {
             id: deckId, 
             title: deckData?.label ?? deckId, 
             subtitle: '',
@@ -1665,7 +1667,7 @@ export class App {
     getAllDeckIdAndNamePairs(): {id: string, label?: string}[] {
         return Object.entries(this.deckData)
             .map(([id, data]) => {
-                const deckInfo = getDefaultDeckInfo(id);
+                const deckInfo = this.getDeckInfo(id);
                 if (isBuiltinDeck(id)) {
                     return {id, label: deckInfo.subtitle ? `${deckInfo.title} ${deckInfo.subtitle}` : deckInfo.title};
                 } else {

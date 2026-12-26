@@ -304,17 +304,6 @@
 <TopBar title={topBarTitle} isSettings={true} backConfirmCallback={backConfirmCallback} 
     prohibitedBackUrls={[`${base}/settings/leniency-calibration`, `${base}/auth-token`]}>
 </TopBar>
-{#if isOnlineProfileLoaded && data.deckId && app.deckData[data.deckId] && app.getDeckInfo(data.deckId).new_version}
-    <section class="version-notice-setting">
-        <label><input type="checkbox" checked={!!app.deckData[data.deckId].hideNewVersionNotice}
-            onchange={async event => { app.deckData[data.deckId!].hideNewVersionNotice = event.currentTarget.checked; await app.save(); app = app; }}/>
-            Hide new version notice for this deck</label>
-    </section>
-{/if}
-{#if isOnlineProfileLoaded}
-    {#key data.deckId}<WordSyncSettings {app} id={data.deckId} onChanged={() => app = app}/>{/key}
-{/if}
-
 {#snippet topSettingsContent()}
     <div class="top-settings-section floating">
         <button class="button" onclick={() => saveConfig()} disabled={!isConfigChanged || !isMaximumIntervalValid || isAdjustingIntervals}>Save</button>
@@ -649,6 +638,26 @@
             </div>
         </div>
         
+        {#if isOnlineProfileLoaded && (!data.deckId || (app.deckData[data.deckId] && !app.deckData[data.deckId].isMetaDeck))}
+            <div class="settings-section" id="word-sync">
+                <div class="section-title">Word Sync</div>
+                <div class="section-container">
+                    {#key data.deckId}
+                        <WordSyncSettings {app} id={data.deckId} {searchQuery} onChanged={() => app = app}/>
+                    {/key}
+                    {#if data.deckId && deckDeckInfo.new_version}
+                        <SettingsItem key="hideNewVersionNotice" {searchQuery} keywords="word sync HSK migration upgrade">
+                            <input type="checkbox" checked={!!app.deckData[data.deckId].hideNewVersionNotice}
+                                onchange={async event => {
+                                    app.deckData[data.deckId!].hideNewVersionNotice = event.currentTarget.checked;
+                                    await app.save();
+                                    app = app;
+                                }}/>
+                        </SettingsItem>
+                    {/if}
+                </div>
+            </div>
+        {/if}
         <div class="settings-section" id="dictionary">
             <div class="section-title">Dictionary</div>
             <div class="section-container">
@@ -873,7 +882,6 @@
             width: 5em;
         }
     }
-    .version-notice-setting {max-width:44rem;margin:1rem auto;padding:.8rem}
     .interval-warning {
         background-color: color-mix(in srgb, #e9ad24 20%, var(--theme-surface, white));
         color: var(--theme-text, black);

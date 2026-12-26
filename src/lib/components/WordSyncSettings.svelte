@@ -3,11 +3,13 @@
     import type {App,DeckData} from '../app';
     import {onMount} from 'svelte';
     import {indexWords,needsChoice,reconcileWord} from '../wordSync';
+    import SettingsItem from '../../routes/settings/SettingsItem.svelte';
     import SyncPreview from './SyncPreview.svelte';
 
     export let app: App;
     export let id: string | undefined = undefined;
     export let introduction = false;
+    export let searchQuery = '';
     export let onChanged: () => void = () => {};
     let draft: Record<string,DeckData> | undefined;
     let saving = false;
@@ -59,10 +61,12 @@
     });
 </script>
 {#if !introduction && (!id || (app.deckData[id] && !app.deckData[id].isMetaDeck))}
-    <section><strong>{id ? 'Sync this deck’s word progress' : 'Word progress across decks'}</strong>
-        <button class="button" disabled={saving || (!!id && !!app.meta.wordSyncPaused)} onclick={change}>{active ? 'Turn off' : 'Turn on'}</button>
-        {#if id && app.meta.wordSyncPaused}<small>Paused in global settings</small>{/if}
-    </section>
+    <SettingsItem key={id ? 'deckWordSync' : 'globalWordSync'} {searchQuery} keywords="word sync matching cards">
+        <div class="setting-action">
+            <button class="button" disabled={saving || (!!id && !!app.meta.wordSyncPaused)} onclick={change}>{active ? 'Turn off' : 'Turn on'}</button>
+            {#if id && app.meta.wordSyncPaused}<small>Paused in global settings</small>{/if}
+        </div>
+    </SettingsItem>
 {/if}
 {#if notice || (introduction && draft)}
     <section class="notice" aria-label="Shared word progress">
@@ -77,6 +81,10 @@
             <p>Some matching cards in your decks have different schedules, readings, or meanings. Review those cards before sharing their progress.</p>
             <div class="actions"><button class="button" onclick={() => reviewOpen = true}>Review conflicts</button></div>
         {/if}
+        <details class="notice-help">
+            <summary>What is this?</summary>
+            <p>When the same word appears in decks that have sharing enabled, reviewing it in either deck updates its review schedule in both. This lets you carry your progress over when a word moves to another HSK level. You can turn sharing off in Settings.</p>
+        </details>
     </section>
 {/if}
 {#if error}<p role="alert">{error}</p>{/if}
@@ -91,6 +99,15 @@
     .notice {background:color-mix(in srgb, #e9ad24 20%, var(--theme-surface, white)); border-radius:.5em; color:var(--theme-text,black);
         display:grid; gap:.65rem; width:min(90%, 32rem); box-sizing:border-box}
     .notice p {margin:0}
+    .notice-help {font-size:.875em}
+    .notice-help summary {
+        display:list-item; list-style:none; width:fit-content; cursor:pointer;
+        color:color-mix(in srgb, var(--theme-text, black) 65%, transparent);
+        text-decoration:underline; text-underline-offset:.15em;
+    }
+    .notice-help summary::-webkit-details-marker {display:none}
+    .notice-help p {margin-top:.45em}
     .actions {display:flex; flex-wrap:wrap; gap:.5rem}
-    section {max-width:44rem; margin:1rem auto; padding:.8rem; display:flex; align-items:center; gap:1rem; flex-wrap:wrap}
+    .setting-action {display:grid;justify-items:end;gap:.35rem;text-align:right}
+    .notice {max-width:44rem; margin:1rem auto; padding:.8rem}
 </style>

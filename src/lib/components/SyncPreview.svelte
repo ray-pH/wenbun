@@ -1,6 +1,6 @@
 <script lang="ts">
     import {indexWords, hasDifferentSenses, needsChoice, reconcileWord, scheduleChoices, type WordCopy} from '$lib/wordSync';
-    import {DeckInfo} from '../constants';
+    import {DeckInfo, deckSubtitle, hasMixedHskEditions} from '../constants';
     import type {DeckData} from '$lib/app';
     import Popup from './Popup.svelte';
 
@@ -34,7 +34,8 @@
     $: visibleGroups = conflictsOnly ? conflicts : [...conflicts, ...groups.filter(([key]) => !conflictKeys.has(key))];
     $: shown = visibleGroups.filter(([,copies]) => copies.some(c => (c.data.deck[c.cardId] + label(c)).includes(query)));
     let limit = 50;
-    const builtinLabels = new Map(DeckInfo.map(d => [d.id, d.title + ' ' + d.subtitle]));
+    const showEditions = hasMixedHskEditions(Object.keys(decks));
+    const builtinLabels = new Map(DeckInfo.map(d => [d.id, d.title + ' ' + deckSubtitle(d, showEditions)]));
     function label(c: WordCopy) { return builtinLabels.get(c.deckId) ?? c.data.label ?? c.deckId; }
     function senseLabel(c:WordCopy) {
         const custom = c.data.customEntry?.[c.cardId];

@@ -31,14 +31,16 @@ interface BuiltinDeck {
     color?: string;
     tags?: DECK_TAGS[];
     new_version?: string;
+    edition?: 2021 | 2026;
+    deprecated?: boolean;
 }
 
 export const MainDeckInfo: BuiltinDeck[] = previousEditions.flatMap(deck => {
     if (!deck.id.endsWith('-v3.0')) return [deck];
     const successor = deck.id + '_2026';
     return [
-        { ...deck, id: successor, subtitle: '(v3.0 · 2026 exam syllabus)', src: successor + '.txt' },
-        { ...deck, subtitle: '(v3.0 · 2021 standard)', new_version: successor },
+        { ...deck, id: successor, edition: 2026, src: successor + '.txt' },
+        { ...deck, edition: 2021, deprecated: true, new_version: successor },
     ];
 });
 
@@ -58,6 +60,25 @@ export const DeckInfo: (Omit<BuiltinDeck, "src"> & {src?: string})[] = variants.
         new_version: deck.new_version && deck.new_version + variant.suffix,
     }))
 );
+
+const deckEditions = new Map(DeckInfo.map(deck => [deck.id, deck.edition]));
+
+export function hasMixedHskEditions(deckIds: Iterable<string>) {
+    const editions = new Set<number>();
+    for (const id of deckIds) {
+        const edition = deckEditions.get(id);
+        if (edition) editions.add(edition);
+        if (editions.size > 1) return true;
+    }
+    return false;
+}
+
+export function deckSubtitle(deck: typeof DeckInfo[number], showEdition: boolean) {
+    if (deck.edition && showEdition) {
+        return deck.subtitle.replace('(v3.0)', `(v3.0 · ${deck.edition})`);
+    }
+    return deck.subtitle;
+}
 
 export function getDeckSuccessor(id: string, catalog = DeckInfo) {
     const seen = new Set([id]);
@@ -300,6 +321,18 @@ export const SETTINGS_LABEL_DATA = {
     deckName: {
         label: "Deck Name",
         help: "Specifies the name of the deck.",
+    },
+    globalWordSync: {
+        label: "Share word progress across decks",
+        help: "Pause or resume progress sharing for all decks.",
+    },
+    deckWordSync: {
+        label: "Share word progress for this deck",
+        help: "Share review schedules with matching cards in other decks.",
+    },
+    hideNewVersionNotice: {
+        label: "Hide new version notice",
+        help: "Hide the update reminder on this deck’s overview and card list.",
     },
     deckLanguage: {
         label: "Deck Language",

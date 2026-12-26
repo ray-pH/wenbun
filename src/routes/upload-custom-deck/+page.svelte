@@ -87,6 +87,7 @@
     }
     
     async function addDeck() {
+        if (pending) return;
         if (customDeck.name.trim() === "") {
             window.alert("Deck name cannot be empty.");
             return;

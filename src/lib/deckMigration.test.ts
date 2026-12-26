@@ -6,6 +6,21 @@ import {indexWords, needsChoice, reconcileWord, wordKey} from './wordSync';
 import {mapOldCards,mergeEdition} from './deckMigration';
 
 describe('HSK migration and shared progress', () => {
+    it('shows edition years across levels and variants only when both editions are installed', () => {
+        const app = new App();
+        app.decks = ['hsk2-v3.0', 'hsk4-v3.0-trad', 'hsk3-v2.0'];
+        expect(app.getDeckInfo('hsk2-v3.0').subtitle).toBe('(v3.0) - Simplified');
+
+        app.decks.push('hsk3-v3.0_2026');
+        expect(app.getDeckInfo('hsk2-v3.0').subtitle).toBe('(v3.0 · 2021) - Simplified');
+        expect(app.getDeckInfo('hsk3-v3.0_2026').subtitle).toBe('(v3.0 · 2026) - Simplified');
+        expect(app.getDeckInfo('hsk4-v3.0-trad').subtitle).toBe('(v3.0 · 2021) - Traditional');
+        expect(app.getDeckInfo('hsk3-v2.0').subtitle).toBe('(v2.0) - Simplified');
+
+        app.decks = ['hsk3-v3.0_2026'];
+        expect(app.getDeckInfo('hsk3-v3.0_2026').subtitle).toBe('(v3.0) - Simplified');
+    });
+
     it('resolves each of the 21 old level/variant combinations to its matching 2026 deck', () => {
         const older = DeckInfo.filter(d => d.new_version);
         expect(older).toHaveLength(21);
