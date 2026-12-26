@@ -38,11 +38,12 @@
     }
     let matchCount = 0;
     let notice = false;
+    let reviewOpen = false;
     let error = '';
     onMount(async () => {
         if (!introduction) return;
         preview();
-        const groups = [...indexWords(draft!).values()].filter(c => c.length > 1);
+        const groups = [...indexWords(draft!).values()].filter(copies => copies.some(copy => copy.deckId !== copies[0].deckId));
         matchCount = groups.length;
         if (groups.some(needsChoice)) return;
         try {
@@ -51,7 +52,9 @@
                 app.deckData = draft!;
                 app.meta.wordSyncIntroduced = true;
             });
-            draft = undefined; notice = true;
+            draft = undefined;
+            if (matchCount) notice = true;
+            else onChanged();
         } catch(e) { error = String(e); draft = undefined; }
     });
 </script>
@@ -61,20 +64,33 @@
         {#if id && app.meta.wordSyncPaused}<small>Paused in global settings</small>{/if}
     </section>
 {/if}
-{#if notice}
-    <section class="notice" role="status"><strong>New: shared word progress</strong>
-        <p>{#if matchCount}{matchCount} matching words in your decks now share review progress. Reviewing a word in either deck updates its schedule in the other.{:else}Word progress sharing is enabled. When you add another deck, you can review matching words before sharing their progress.{/if} Manage sharing in Settings or for an individual deck.</p>
-        <button class="button" onclick={() => {notice = false; onChanged();}}>Got it</button>
-        <button class="button" onclick={async () => {await commit(false); notice = false;}}>Turn off</button>
+{#if notice || (introduction && draft)}
+    <section class="notice" aria-label="Shared word progress">
+        <strong><i class="fa-solid fa-circle-info" aria-hidden="true"></i> Shared word progress</strong>
+        {#if notice}
+            <p>{matchCount} matching {matchCount === 1 ? 'word now shares' : 'words now share'} review progress across your decks.</p>
+            <div class="actions">
+                <button class="button" onclick={() => {notice = false; onChanged();}}>Got it</button>
+                <button class="button invert" onclick={async () => {await commit(false); notice = false;}}>Turn off</button>
+            </div>
+        {:else}
+            <p>Some matching cards in your decks have different schedules, readings, or meanings. Review those cards before sharing their progress.</p>
+            <div class="actions"><button class="button" onclick={() => reviewOpen = true}>Review conflicts</button></div>
+        {/if}
     </section>
 {/if}
 {#if error}<p role="alert">{error}</p>{/if}
-{#if draft}
-    <SyncPreview decks={draft} focusId={id} heading={introduction ? 'New: shared word progress' : 'Enable word sync'} onClose={() => {draft = undefined; onChanged();}} onApply={commit}>
-        {#if introduction}<p>Some matching cards have different progress or readings. Choose how to handle each conflict before sharing. You can turn sharing off in Settings.</p>{/if}
-    </SyncPreview>
+{#if draft && (!introduction || reviewOpen)}
+    <SyncPreview decks={draft} focusId={id} heading={introduction ? 'Review word progress conflicts' : 'Enable word sync'}
+        conflictsOnly={introduction} onClose={() => {
+            if (introduction) reviewOpen = false;
+            else { draft = undefined; onChanged(); }
+        }} onApply={commit}/>
 {/if}
 <style>
-    .notice {background:color-mix(in srgb, #e9ad24 20%, var(--theme-surface, white)); border-radius:.5em; color:var(--theme-text,black)}
+    .notice {background:color-mix(in srgb, #e9ad24 20%, var(--theme-surface, white)); border-radius:.5em; color:var(--theme-text,black);
+        display:grid; gap:.65rem; width:min(90%, 32rem); box-sizing:border-box}
+    .notice p {margin:0}
+    .actions {display:flex; flex-wrap:wrap; gap:.5rem}
     section {max-width:44rem; margin:1rem auto; padding:.8rem; display:flex; align-items:center; gap:1rem; flex-wrap:wrap}
 </style>

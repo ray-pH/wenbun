@@ -154,10 +154,6 @@
   		};
    	});
 </script>
-{#if introduceWordSync && !locked}
-    <WordSyncSettings {app} introduction onChanged={() => {introduceWordSync = false; app = app;}}/>
-{/if}
-
 <TopBar 
     title="WenBun (beta)" noBack={true}
     syncStatus={syncStatus}
@@ -214,6 +210,9 @@
                 </div>
             {/if}
         </div>
+    {/if}
+    {#if introduceWordSync && !locked}
+        <WordSyncSettings {app} introduction onChanged={() => {introduceWordSync = false; app = app;}}/>
     {/if}
     <div class="hr"></div>
     {#if !locked}

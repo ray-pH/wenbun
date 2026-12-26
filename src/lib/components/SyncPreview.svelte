@@ -7,6 +7,7 @@
     export let decks: Record<string, DeckData>;
     export let focusId: string | undefined = undefined;
     export let heading: string;
+    export let conflictsOnly = false;
     export let paused = false;
     export let enabled = !paused;
     export let onClose: () => void;
@@ -23,13 +24,15 @@
     let busy = false;
     let error = '';
     $: groups = [...indexWords(decks).entries()].filter(([,copies]) =>
-        copies.length > 1 && (!focusId || copies.some(copy => copy.deckId === focusId)));
+        copies.some(copy => copy.deckId !== copies[0].deckId) && (!focusId || copies.some(copy => copy.deckId === focusId)));
     $: conflicts = groups.filter(([,copies]) => needsChoice(copies));
     $: for (const [key,copies] of conflicts) {
         if (!(key in choices) && hasDifferentSenses(copies)) choices[key] = 'independent';
     }
     $: pending = enabled && !paused && conflicts.some(([key]) => !choices[key]);
-    $: shown = groups.filter(([,copies]) => copies.some(c => (c.data.deck[c.cardId] + label(c)).includes(query)));
+    $: conflictKeys = new Set(conflicts.map(([key]) => key));
+    $: visibleGroups = conflictsOnly ? conflicts : [...conflicts, ...groups.filter(([key]) => !conflictKeys.has(key))];
+    $: shown = visibleGroups.filter(([,copies]) => copies.some(c => (c.data.deck[c.cardId] + label(c)).includes(query)));
     let limit = 50;
     const builtinLabels = new Map(DeckInfo.map(d => [d.id, d.title + ' ' + d.subtitle]));
     function label(c: WordCopy) { return builtinLabels.get(c.deckId) ?? c.data.label ?? c.deckId; }
@@ -71,18 +74,26 @@
     <label><input type="checkbox" bind:checked={enabled} disabled={paused || busy}/> Sync progress with matching words in other decks</label>
     {#if paused}<p>Word sync is paused in Settings.</p>{/if}
     {#if enabled && !paused}
-        <p>{groups.length} matching {groups.length === 1 ? 'word' : 'words'}. Reviewing a word in either deck updates its schedule in both, even if one copy is ignored.</p>
+        {#if conflictsOnly}
+            <p>Choose how to resolve the cards below. Other compatible matches can share progress automatically.</p>
+        {:else if groups.length}
+            <p>{groups.length} matching {groups.length === 1 ? 'word' : 'words'}. Matching cards share schedules, including ignored copies.</p>
+        {:else}
+            <p>No matching words in your other decks. This step won’t change any schedules in those decks.</p>
+        {/if}
         {#if groups.length}
             <input type="search" placeholder="Find a word or deck" aria-label="Find a word or deck" bind:value={query} oninput={() => limit = 50}/>
             {#if conflicts.length}
-                <p>{conflicts.length} words need a choice.</p>
-                <button class="button" onclick={() => selectAll('independent')}>Keep all independent</button>
-                <button class="button" onclick={() => selectAll('latest')}>Use latest reviewed for all</button>
+                <p>{conflicts.length} {conflicts.length === 1 ? 'word needs' : 'words need'} a choice.</p>
+                <div class="actions">
+                    <button class="button invert" onclick={() => selectAll('independent')}>Keep all independent</button>
+                    <button class="button invert" onclick={() => selectAll('latest')}>Use latest reviewed for all</button>
+                </div>
             {/if}
             <ul>{#each shown.slice(0,limit) as [key,copies]}
                 <li><strong>{copies[0].data.deck[copies[0].cardId]}</strong>
                     <small>{copies.map(c => label(c) + (c.data.ignoredIds?.includes(c.cardId) ? ' (ignored)' : '')).join(' · ')}</small>
-                    {#if needsChoice(copies)}
+                    {#if conflictKeys.has(key)}
                         {#if hasDifferentSenses(copies)}
                             <fieldset><legend>Which copies have the same meaning?</legend>
                                 {#each copies as c,i}
@@ -106,8 +117,10 @@
             {#if shown.length > limit}<button class="button" onclick={() => limit += 50}>Show more words</button>{/if}
         {/if}
     {/if}
+    {#if !enabled && !paused}<p>Word progress will stay separate across decks.</p>{/if}
+    {#if query && !shown.length && enabled && !paused}<p>No words match your search.</p>{/if}
     {#if error}<p role="alert">{error}</p>{/if}
-    <footer><button class="button" disabled={busy} onclick={onClose}>Cancel</button><button class="button" disabled={pending || busy} onclick={confirm}>Confirm</button></footer>
+    <footer><button class="button invert" disabled={busy} onclick={onClose}>Cancel</button><button class="button" disabled={pending || busy} onclick={confirm}>Confirm</button></footer>
 </Popup>
 
 <style>
@@ -117,5 +130,6 @@
     input[type="search"], select {border:1px solid var(--theme-border,#a8b0b6);border-radius:.4em;padding:.45em .6em}
     button:disabled {opacity:.6;cursor:default}
     fieldset {margin:.5em 0} fieldset label {display:block}
-    footer {display:flex; justify-content:flex-end; gap:.6em; margin-top:1em}
+    .actions, footer {display:flex; flex-wrap:wrap; gap:.6em}
+    footer { justify-content:flex-end; margin-top:1em}
 </style>

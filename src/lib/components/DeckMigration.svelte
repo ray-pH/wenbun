@@ -81,7 +81,7 @@
     }
 </script>
 {#if next && app.deckData[id] && !app.deckData[id].hideNewVersionNotice}
-    <aside><strong>New version available</strong><span>2026 exam syllabus</span>
+    <aside><div><strong>New version available</strong><div>2026 exam syllabus</div></div>
         <button class="button" disabled={busy} onclick={preview}>Preview update</button></aside>
     {#if error}<p role="alert">{error}</p>{/if}
     {#if open}
@@ -106,8 +106,8 @@
                     <select bind:value={choices[c.oldId]}><option value="">Choose…</option><option value="current">Use installed 2026 copy</option><option value="previous">Use previous edition</option><option value="both">Keep both independently</option></select>
                 </label>{/each}
             {/if}
-            <button class="button" onclick={() => open = false}>Cancel</button>
-            <button class="button" disabled={conflicts.some(c => !choices[c.oldId])} onclick={prepare}>Continue</button>
+            <footer><button class="button invert" onclick={() => open = false}>Cancel</button>
+            <button class="button" disabled={conflicts.some(c => !choices[c.oldId])} onclick={prepare}>Continue</button></footer>
         </Popup>
     {/if}
     {#if draft}
@@ -117,6 +117,14 @@
 {/if}
 <style>
     .summary {display:flex;gap:.7em;flex-wrap:wrap;margin:1em 0} .summary div {flex:1;min-width:7em;padding:.7em;border-radius:.5em;background:var(--theme-surface,#eee);border:1px solid var(--theme-border,#ccc)} .summary strong,.summary span {display:block}
-    aside {background:color-mix(in srgb, #e9ad24 20%, var(--theme-surface, white)) !important;display:flex; gap:.6rem; align-items:center; flex-wrap:wrap; padding:1rem; margin:1rem auto; max-width:44rem; background:var(--theme-surface,#fff); border:1px solid var(--theme-border,#aaa); border-radius:.7rem}
-    aside button {margin-left:auto} details {padding:.4rem 0} details p {max-height:9em;overflow:auto} label {display:block}
+    aside {display:flex; gap:.8rem; align-items:center; flex-wrap:wrap; padding:1rem;
+        margin:2.25rem auto 1rem; width:min(90%, 44rem); box-sizing:border-box;
+        background:color-mix(in srgb, #e9ad24 20%, var(--theme-surface, white)); border-radius:.5em}
+    aside button {margin-left:auto}
+    details {padding:.4rem 0}
+    details summary {cursor:pointer}
+    details p {max-height:9em;overflow:auto}
+    label {display:grid;gap:.35em;margin:.75em 0}
+    select {width:fit-content;max-width:100%;padding:.45em;border-radius:.4em}
+    footer {display:flex;flex-wrap:wrap;justify-content:flex-end;gap:.6em;margin-top:1em}
 </style>
