@@ -76,8 +76,8 @@
             <input type="search" placeholder="Find a word or deck" aria-label="Find a word or deck" bind:value={query} oninput={() => limit = 50}/>
             {#if conflicts.length}
                 <p>{conflicts.length} words need a choice.</p>
-                <button onclick={() => selectAll('independent')}>Keep all independent</button>
-                <button onclick={() => selectAll('latest')}>Use latest reviewed for all</button>
+                <button class="button" onclick={() => selectAll('independent')}>Keep all independent</button>
+                <button class="button" onclick={() => selectAll('latest')}>Use latest reviewed for all</button>
             {/if}
             <ul>{#each shown.slice(0,limit) as [key,copies]}
                 <li><strong>{copies[0].data.deck[copies[0].cardId]}</strong>
@@ -103,11 +103,11 @@
                     {/if}
                 </li>
             {/each}</ul>
-            {#if shown.length > limit}<button onclick={() => limit += 50}>Show more words</button>{/if}
+            {#if shown.length > limit}<button class="button" onclick={() => limit += 50}>Show more words</button>{/if}
         {/if}
     {/if}
     {#if error}<p role="alert">{error}</p>{/if}
-    <footer><button disabled={busy} onclick={onClose}>Cancel</button><button disabled={pending || busy} onclick={confirm}>Confirm</button></footer>
+    <footer><button class="button" disabled={busy} onclick={onClose}>Cancel</button><button class="button" disabled={pending || busy} onclick={confirm}>Confirm</button></footer>
 </Popup>
 
 <style>
@@ -115,8 +115,6 @@
     li {padding:.45em 0; border-bottom:1px solid var(--theme-border,#ccc)}
     small {display:block; overflow-wrap:anywhere} select {max-width:100%}
     input[type="search"], select {border:1px solid var(--theme-border,#a8b0b6);border-radius:.4em;padding:.45em .6em}
-    button {border:1px solid var(--theme-border,#a8b0b6);border-radius:.4em;padding:.45em .8em;cursor:pointer}
-    footer button:last-child {background:var(--wenbun-blue,#2874a6);color:white}
     button:disabled {opacity:.6;cursor:default}
     fieldset {margin:.5em 0} fieldset label {display:block}
     footer {display:flex; justify-content:flex-end; gap:.6em; margin-top:1em}

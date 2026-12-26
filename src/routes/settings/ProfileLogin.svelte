@@ -110,8 +110,8 @@
                     <label>Decks and settings to use
                         <select bind:value={baseDevice}><option value="local">This device</option><option value="remote">Other device</option></select>
                     </label>
-                    <p><button onclick={() => picked = Object.fromEntries(differences.map(d => [d.key,'local']))}>Use this device for all</button>
-                    <button onclick={() => picked = Object.fromEntries(differences.map(d => [d.key,'remote']))}>Use other device for all</button></p>
+                    <p><button class="button" onclick={() => picked = Object.fromEntries(differences.map(d => [d.key,'local']))}>Use this device for all</button>
+                    <button class="button" onclick={() => picked = Object.fromEntries(differences.map(d => [d.key,'remote']))}>Use other device for all</button></p>
                     {#each differences.filter(d => d.left && d.right) as d}
                         <label style="display:block">{d.word}
                             <select bind:value={picked[d.key]}><option value="">Choose schedule…</option>
@@ -120,7 +120,7 @@
                             </select>
                         </label>
                     {/each}
-                    <button disabled={merging || differences.some(d => d.left && d.right && !picked[d.key])} onclick={mergeProgress}>Save merged progress</button>
+                    <button class="button" disabled={merging || differences.some(d => d.left && d.right && !picked[d.key])} onclick={mergeProgress}>Save merged progress</button>
                     {#if mergeError}<p role="alert">{mergeError}</p>{/if}
                 {:else}
                 <div class="warning">

@@ -80,28 +80,34 @@
         onDone(next.id);
     }
 </script>
-{#if next && app.deckData[id]}
+{#if next && app.deckData[id] && !app.deckData[id].hideNewVersionNotice}
     <aside><strong>New version available</strong><span>2026 exam syllabus</span>
-        <button disabled={busy} onclick={preview}>Preview update</button></aside>
+        <button class="button" disabled={busy} onclick={preview}>Preview update</button></aside>
     {#if error}<p role="alert">{error}</p>{/if}
     {#if open}
         <Popup isOpen={open} onClose={() => open = false}>
             <h2>Update {info?.title}</h2>
             <p>2021 standard → 2026 exam syllabus</p>
+            <div class="summary">
+                <div><strong>{categories[0]?.words.length ?? 0}</strong><span>Stay</span></div>
+                <div><strong>{(categories[1]?.words.length ?? 0) + (categories[2]?.words.length ?? 0)}</strong><span>Added to this level</span></div>
+                <div><strong>{(categories[3]?.words.length ?? 0) + (categories[4]?.words.length ?? 0)}</strong><span>Leave this level</span></div>
+            </div>
+            <h3>Syllabus details</h3>
             {#each categories as category}
                 <details><summary>{category.words.length} · {category.label}</summary><p>{category.words.join('、')}</p></details>
             {/each}
             <p>Words leaving this level stay in your deck as ignored cards. You can restore them in the deck editor. They still share progress when sync is enabled.</p>
             {#if conflicts.length}
                 <h3>Choose which progress or edits to keep</h3>
-                <button onclick={() => choices = Object.fromEntries(conflicts.map(c => [c.oldId,'both']))}>Keep both copies for all</button>
+                <button class="button" onclick={() => choices = Object.fromEntries(conflicts.map(c => [c.oldId,'both']))}>Keep both copies for all</button>
                 {#each conflicts as c}<label>{c.word} · {destination.syllabusSenses?.[c.targetId]?.reading || destination.customEntry?.[c.targetId]?.r || ''}
                     <small>Previous: {app.deckData[id].schedule[c.oldId]?.reps ?? 0} reviews · 2026: {destination.schedule[c.targetId]?.reps ?? 0} reviews</small>
                     <select bind:value={choices[c.oldId]}><option value="">Choose…</option><option value="current">Use installed 2026 copy</option><option value="previous">Use previous edition</option><option value="both">Keep both independently</option></select>
                 </label>{/each}
             {/if}
-            <button onclick={() => open = false}>Cancel</button>
-            <button disabled={conflicts.some(c => !choices[c.oldId])} onclick={prepare}>Continue</button>
+            <button class="button" onclick={() => open = false}>Cancel</button>
+            <button class="button" disabled={conflicts.some(c => !choices[c.oldId])} onclick={prepare}>Continue</button>
         </Popup>
     {/if}
     {#if draft}
@@ -110,6 +116,7 @@
     {/if}
 {/if}
 <style>
-    aside {display:flex; gap:.6rem; align-items:center; flex-wrap:wrap; padding:1rem; margin:1rem auto; max-width:44rem; background:var(--theme-surface,#fff); border:1px solid var(--theme-border,#aaa); border-radius:.7rem}
+    .summary {display:flex;gap:.7em;flex-wrap:wrap;margin:1em 0} .summary div {flex:1;min-width:7em;padding:.7em;border-radius:.5em;background:var(--theme-surface,#eee);border:1px solid var(--theme-border,#ccc)} .summary strong,.summary span {display:block}
+    aside {background:color-mix(in srgb, #e9ad24 20%, var(--theme-surface, white)) !important;display:flex; gap:.6rem; align-items:center; flex-wrap:wrap; padding:1rem; margin:1rem auto; max-width:44rem; background:var(--theme-surface,#fff); border:1px solid var(--theme-border,#aaa); border-radius:.7rem}
     aside button {margin-left:auto} details {padding:.4rem 0} details p {max-height:9em;overflow:auto} label {display:block}
 </style>

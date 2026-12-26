@@ -72,6 +72,7 @@ export interface OverMaximumIntervalCard {
 }
 
 export interface DeckData {
+    hideNewVersionNotice?: boolean;
     wordSync?: boolean;
     independentWords?: number[];
     syllabusSenses?: Record<number,{entry:number,reading:string,usage:string | null}>;
