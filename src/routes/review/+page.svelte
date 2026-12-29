@@ -544,6 +544,7 @@
             showExamples={showDictModal && config.showExampleSentences}
             showExampleSentencePinyin={config.showExampleSentencePinyin}
             exampleToneColors={config.colorExampleSentencesByTone ? config.zh.toneColors : undefined}
+            exampleScript={app.deckData[currentDeckId]?.tags?.includes(DECK_TAGS.ZH_TRAD) ? 'traditional' : 'simplified'}
         ></ZhDict>
     {/if}
 </SlideablePopup>

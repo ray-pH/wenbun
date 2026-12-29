@@ -4,7 +4,7 @@
     import ZhDict from "$lib/components/ZhDict.svelte";
     import { openUrl } from "@tauri-apps/plugin-opener";
     import { isTauri } from "@tauri-apps/api/core";
-    import { annotateMandarinExample, loadMandarinExamples, type MandarinExamples } from "$lib/mandarinExamples";
+    import { annotateMandarinExample, exampleSentenceText, loadMandarinExamples, type MandarinExamples } from "$lib/mandarinExamples";
     
     interface Props {
         charData: {
@@ -21,11 +21,12 @@
         showExamples?: boolean;
         showExampleSentencePinyin: boolean;
         exampleToneColors?: string[];
+        exampleScript?: 'simplified' | 'traditional';
     }
     let { 
         charData, wordlist, toneColors, zhReading,
         isShowPlecoLink, isShowDongLink,
-        showExamples = true, showExampleSentencePinyin, exampleToneColors,
+        showExamples = true, showExampleSentencePinyin, exampleToneColors, exampleScript,
         isOpenChildrenDict = $bindable()
     }: Props = $props();
     let word = $derived(charData.characters ?? "");
@@ -127,6 +128,7 @@
             {showExamples}
             {showExampleSentencePinyin}
             {exampleToneColors}
+            {exampleScript}
             bind:isOpenChildrenDict={isNestedChildrenDictOpen}
         />
     {:else}
@@ -265,15 +267,16 @@
             <div><strong>Examples :</strong></div>
             <ul>
                 {#each examples as [mandarin, english] (mandarin[0])}
+                    {@const sentence = exampleSentenceText(mandarin[2], exampleScript, wordlist)}
                     {@const annotation = (showExampleSentencePinyin || exampleToneColors)
-                        ? annotateMandarinExample(mandarin[2], wordlist.toSimplified(mandarin[2]))
+                        ? annotateMandarinExample(sentence, wordlist.toSimplified(sentence))
                         : undefined}
                     <li>
                         <div class="chinese-font example-mandarin" lang="zh">
                             {#if exampleToneColors && annotation}
                                 {#each annotation.chunks as { character, tone }}<span style:color={tone === undefined ? undefined : exampleToneColors[tone - 1]}>{character}</span>{/each}
                             {:else}
-                                {mandarin[2]}
+                                {sentence}
                             {/if}
                         </div>
                         {#if showExampleSentencePinyin && annotation}

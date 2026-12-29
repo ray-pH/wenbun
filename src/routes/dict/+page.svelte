@@ -3,6 +3,7 @@
     import { App } from "$lib/app";
     import { onMount } from "svelte";
     import { ChineseCharacterWordlist, toneFromPinyin } from "$lib/chinese";
+    import { DECK_TAGS } from "$lib/constants";
     
     export let data: {char?: string, deckId?: string|null};
     
@@ -37,6 +38,7 @@
             showExamples={config.showExampleSentences}
             showExampleSentencePinyin={config.showExampleSentencePinyin}
             exampleToneColors={config.colorExampleSentencesByTone ? config.zh.toneColors : undefined}
+            exampleScript={data.deckId && app.deckData[data.deckId] ? (app.deckData[data.deckId].tags.includes(DECK_TAGS.ZH_TRAD) ? 'traditional' : 'simplified') : undefined}
         ></ZhDict>
     {/if}
 </div>
