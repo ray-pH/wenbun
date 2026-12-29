@@ -4,6 +4,8 @@
     import { LiveMicrophone, type LiveResult } from './liveMicrophone';
     import LivePlots from './LivePlots.svelte';
     import { ScreenAwake, type AwakeStatus } from './screenAwake';
+    import { microphoneError } from './microphonePermission';
+    import MicrophonePermissionHint from './MicrophonePermissionHint.svelte';
     let awakeStatus: AwakeStatus = 'inactive';
     const screenAwake = new ScreenAwake(status => awakeStatus = status);
     const microphone = new LiveMicrophone();
@@ -18,7 +20,7 @@
             await microphone.start(`${base}/tone-lab-capture.js`, value => { result = value; }, message => { error = message; running = false; starting = false; screenAwake.stop(); });
             if (!disposed && current === request && starting) { running = true; void screenAwake.start(); }
         } catch (e) {
-            if (!disposed && current === request) error = e instanceof Error && e.name === 'NotAllowedError' ? 'Microphone access was denied. Allow it in your browser settings and try again.' : e instanceof Error ? e.message : String(e);
+            if (!disposed && current === request) error = microphoneError(e);
         } finally { if (!disposed && current === request) starting = false; }
     }
     function stop() { request++; microphone.stop(); screenAwake.stop(); starting = false; running = false; }
@@ -27,6 +29,7 @@
 <section class="live-card">
     <h2>Live microphone</h2>
     <p>Speak freely. No prompt or target syllable is needed. Choose how many seconds fit in the graph (up to 24); Stop freezes the last analyzed view.</p>
+    <MicrophonePermissionHint />
     <button class="button" class:active={running || starting} onclick={running || starting ? stop : start}>{starting ? 'Cancel microphone' : running ? 'Stop microphone' : 'Start microphone'}</button>
     <span role="status">{starting ? 'Waiting for microphone…' : running ? 'Microphone live · processing here' : result ? 'Microphone stopped' : 'Microphone off'}</span>
     {#if running}<p class="wake-status" role="status">{awakeStatus === 'active' ? 'Screen kept awake while the microphone is running.' : awakeStatus === 'unavailable' ? 'Screen wake lock is unavailable. Your device may still dim or lock.' : 'Requesting screen wake lock…'}</p>{/if}

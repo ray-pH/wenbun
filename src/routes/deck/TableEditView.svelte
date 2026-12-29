@@ -74,12 +74,12 @@
                     valB = deckData.deck[b] || '';
                     break;
                 case 'reading':
-                    valA = wordlist.getReading(deckData.deck[a], lang).toLowerCase();
-                    valB = wordlist.getReading(deckData.deck[b], lang).toLowerCase();
+                    valA = getEditValue(a, 'reading').toLowerCase();
+                    valB = getEditValue(b, 'reading').toLowerCase();
                     break;
                 case 'meaning':
-                    valA = wordlist.getMeaning(deckData.deck[a]).toLowerCase();
-                    valB = wordlist.getMeaning(deckData.deck[b]).toLowerCase();
+                    valA = getEditValue(a, 'meaning').toLowerCase();
+                    valB = getEditValue(b, 'meaning').toLowerCase();
                     break;
                 case 'due':
                     valA = app.getCardDue(deckId, a)?.getTime() || 0;
@@ -123,8 +123,8 @@
     
     function getEditValue(id: number, typ: EditType, ignoreCustomEntry: boolean = false): string {
         switch (typ) {
-            case 'reading': return wordlist.getReading(deckData.deck[id], lang, undefined, ignoreCustomEntry);
-            case 'meaning': return wordlist.getMeaning(deckData.deck[id], ignoreCustomEntry);
+            case 'reading': return (!ignoreCustomEntry && (deckData.customEntry?.[id]?.r || (!isZhCantonese && deckData.syllabusSenses?.[id]?.reading))) || wordlist.getReading(deckData.deck[id], lang, undefined, true);
+            case 'meaning': return (!ignoreCustomEntry && deckData.customEntry?.[id]?.m) || wordlist.getMeaning(deckData.deck[id], true);
             case 'word': return deckData.deck[id];
         }
     }
@@ -353,10 +353,10 @@
                                     {@render editableCell(id, 'word', deckData.deck[id], true, 'width: 3em')}
                                 </td>
                                 <td class="reading">
-                                    {@render editableCell(id, 'reading', wordlist.getReading(deckData.deck[id], lang), wordlist.isCustomEntry(deckData.deck[id]).reading, 'width: 5em')}
+                                    {@render editableCell(id, 'reading', getEditValue(id, 'reading'), !!deckData.customEntry?.[id]?.r, 'width: 5em')}
                                 </td>
                                 <td class="meaning">
-                                    {@render editableCell(id, 'meaning', wordlist.getMeaning(deckData.deck[id]), wordlist.isCustomEntry(deckData.deck[id]).meaning)}
+                                    {@render editableCell(id, 'meaning', getEditValue(id, 'meaning'), !!deckData.customEntry?.[id]?.m)}
                                 </td>
                             </tr>
                         {/each}
@@ -441,14 +441,14 @@
                                 <td class="word chinese-font">{deckData.deck[id]}</td>
                                 <td class="reading">
                                     {#if isInit}
-                                        {wordlist.getReading(deckData.deck[id], lang)}
+                                        {getEditValue(id, 'reading')}
                                     {:else}
                                         <Loading/>
                                     {/if}
                                 </td>
                                 <td class="meaning">
                                     {#if isInit}
-                                        {wordlist.getMeaning(deckData.deck[id])}
+                                        {getEditValue(id, 'meaning')}
                                     {:else}
                                         <Loading/>
                                     {/if}

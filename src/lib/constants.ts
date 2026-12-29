@@ -6,7 +6,7 @@ export enum DECK_TAGS {
     ZH_EXTRA_DICT = "ZH_EXTRA_DICT",
 }
 
-export const MainDeckInfo = [
+const previousEditions = [
     // {id: 'test', title: 'Test', subtitle: '', src: 'test.txt'},
     {id: 'hsk1-v2.0', title: 'HSK 1', subtitle: '(v2.0)', src: 'hsk1-v2.0.txt'},
     {id: 'hsk2-v2.0', title: 'HSK 2', subtitle: '(v2.0)', src: 'hsk2-v2.0.txt'},
@@ -23,44 +23,76 @@ export const MainDeckInfo = [
     {id: 'hsk7-v3.0', title: 'HSK 7 - 9', subtitle: '(v3.0)', src: 'hsk7-v3.0.txt', color: '#3E92CC'},
 ]
 
-export const DeckFilters = [
-    "Simplified",
-    "Traditional",
-    "Cantonese"
-]
+interface BuiltinDeck {
+    id: string;
+    title: string;
+    subtitle: string;
+    src: string;
+    color?: string;
+    tags?: DECK_TAGS[];
+    new_version?: string;
+    edition?: 2021 | 2026;
+    deprecated?: boolean;
+}
 
-export const DeckInfo: {
-    id: string,
-    title: string,
-    subtitle: string,
-    src?: string,
-    color?: string,
-    tags?: DECK_TAGS[],
-}[] = [
-    // Simplified
-    // {subtitle: '(v#.0) - Simplified'},
-    ...MainDeckInfo.map(d => ({
-        ...d,
-        subtitle: d.subtitle + ' - Simplified',
-        tags: [] as DECK_TAGS[]
-    })),
-    // Traditional
-    // {id: 'hsk#-v#.0-trad', subtitle: '(v#.0) - Traditional'},
-    ...MainDeckInfo.map(d => ({
-        ...d,
-        id: d.id + '-trad',
-        subtitle: d.subtitle + ' - Traditional',
-        tags: [DECK_TAGS.ZH_TRAD],
-    })),
-    // Cantonese
-    // {id: 'hsk#-v#.0-yue', subtitle: '(v#.0) - Cantonese'},
-    ...MainDeckInfo.map(d => ({
-        ...d,
-        id: d.id + '-yue',
-        subtitle: d.subtitle + ' - Cantonese',
-        tags: [DECK_TAGS.ZH_YUE, DECK_TAGS.ZH_TRAD],
-    })),
-]
+export const MainDeckInfo: BuiltinDeck[] = previousEditions.flatMap(deck => {
+    if (!deck.id.endsWith('-v3.0')) return [deck];
+    const successor = deck.id + '_2026';
+    return [
+        { ...deck, id: successor, edition: 2026, src: successor + '.txt' },
+        { ...deck, edition: 2021, deprecated: true, new_version: successor },
+    ];
+});
+
+const variants = [
+    { label: 'Simplified', suffix: '', tags: [] },
+    { label: 'Traditional', suffix: '-trad', tags: [DECK_TAGS.ZH_TRAD] },
+    { label: 'Cantonese', suffix: '-yue', tags: [DECK_TAGS.ZH_YUE, DECK_TAGS.ZH_TRAD] },
+];
+
+export const DeckFilters = variants.map(variant => variant.label);
+export const DeckInfo: (Omit<BuiltinDeck, "src"> & {src?: string})[] = variants.flatMap(variant =>
+    MainDeckInfo.map(deck => ({
+        ...deck,
+        id: deck.id + variant.suffix,
+        subtitle: deck.subtitle + ' - ' + variant.label,
+        tags: variant.tags,
+        new_version: deck.new_version && deck.new_version + variant.suffix,
+    }))
+);
+
+const deckEditions = new Map(DeckInfo.map(deck => [deck.id, deck.edition]));
+
+export function hasMixedHskEditions(deckIds: Iterable<string>) {
+    const editions = new Set<number>();
+    for (const id of deckIds) {
+        const edition = deckEditions.get(id);
+        if (edition) editions.add(edition);
+        if (editions.size > 1) return true;
+    }
+    return false;
+}
+
+export function deckSubtitle(deck: typeof DeckInfo[number], showEdition: boolean) {
+    if (deck.edition && showEdition) {
+        return deck.subtitle.replace('(v3.0)', `(v3.0 · ${deck.edition})`);
+    }
+    return deck.subtitle;
+}
+
+export function getDeckSuccessor(id: string, catalog = DeckInfo) {
+    const seen = new Set([id]);
+    let current = catalog.find(deck => deck.id === id);
+    let successor: typeof current;
+    while (current?.new_version) {
+        if (seen.has(current.new_version)) return undefined;
+        seen.add(current.new_version);
+        current = catalog.find(deck => deck.id === current!.new_version);
+        if (!current) return undefined;
+        successor ??= current;
+    }
+    return successor;
+}
 
 export const CHARACTER_WRITER_DRAWING_WIDTH = 20;
 
@@ -72,6 +104,7 @@ export const ChineseToneColorPalette = {
 }
 
 export const CHINESE_DICT_SRC = `${base}/wenbun-assets/zh/zh_dict.json`;
+export const CHINESE_EXAMPLES_SRC = `${base}/wenbun-assets/zh/zh_example_sentences.json`;
 export const CHINESE_MANDARIN_ALTERNATIVES_SRC = `${base}/wenbun-assets/zh/zh_mandarin_alternatives.json`;
 export const CHINESE_CC_CEDICT_SRC = `${base}/wenbun-assets/zh/zh_cc_cedict_array.json`;
 export const CHINESE_MAKEMEAHANZI_SRC = `${base}/wenbun-assets/zh/zh_makemeahanzi.jsonl`;
@@ -237,6 +270,18 @@ export const SETTINGS_LABEL_DATA = {
         label: "Show Dong Link",
         help: "When enabled, a link to open Dong-Chinese's dictionary will be shown on the dictionary.",
     },
+    showExampleSentences: {
+        label: "Show Example Sentences",
+        help: "Display Mandarin example sentences in the dictionary.",
+    },
+    showExampleSentencePinyin: {
+        label: "Show Example Sentence Pinyin",
+        help: "Display pinyin below Mandarin example sentences.",
+    },
+    colorExampleSentencesByTone: {
+        label: "Color Example Sentences by Tone",
+        help: "Apply your tone colors to characters in Mandarin example sentences.",
+    },
     
     zhIsColorBasedOnTone: {
         label: "Color Characters Based On Their Tone",
@@ -276,6 +321,18 @@ export const SETTINGS_LABEL_DATA = {
     deckName: {
         label: "Deck Name",
         help: "Specifies the name of the deck.",
+    },
+    globalWordSync: {
+        label: "Share word progress across decks",
+        help: "Pause or resume progress sharing for all decks.",
+    },
+    deckWordSync: {
+        label: "Share word progress for this deck",
+        help: "Share review schedules with matching cards in other decks.",
+    },
+    hideNewVersionNotice: {
+        label: "Hide new version notice",
+        help: "Hide the update reminder on this deck’s overview and card list.",
     },
     deckLanguage: {
         label: "Deck Language",

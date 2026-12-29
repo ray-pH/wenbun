@@ -3,6 +3,7 @@
     import TopBar from "$lib/components/TopBar.svelte";
     import { App, ReviewMode } from "$lib/app";
     import { onMount } from "svelte";
+    import DeckMigration from '$lib/components/DeckMigration.svelte';
     import Loading from '$lib/components/Loading.svelte';
     import { ExtraStudyMode, ExtraStudyType } from '$lib/appExtraStudyHandler';
     import { goto } from '$app/navigation';
@@ -118,6 +119,9 @@
 </script>
 
 <TopBar title="Overview" deckId={data.deckId}></TopBar>
+{#if isOnlineProfileLoaded && deckId}
+    {#key deckId}<DeckMigration {app} id={deckId} onDone={id => window.location.assign(base + '/overview?id=' + encodeURIComponent(id))}/>{/key}
+{/if}
 <div class="container">
     {#if isInitialized}
         <div class="deck-info">

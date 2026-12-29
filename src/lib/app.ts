@@ -1,9 +1,11 @@
+import { assignSchedule, compatibleCopies, indexWords, wordKey } from "./wordSync";
+import syllabusSenses from "./hskSyllabusSenses.json";
 import * as FSRS from "ts-fsrs"
-import { dateDiffFormatted, generateRandomString, getDaysSinceEpochLocal, getDeckFilename, getDefaultDeckInfo, getKeysRecursive, isBuiltinDeck, loadDeck, semverBiggerThan, sum, takeRandom, type DeepPartial, type DeepRequired } from "./util"
+import { dateDiffFormatted, generateRandomString, getDaysSinceEpochLocal, getDeckFilename, getKeysRecursive, isBuiltinDeck, loadDeck, semverBiggerThan, sum, takeRandom, type DeepPartial, type DeepRequired } from "./util"
 import { getNow as getSimulatedNow } from "./simulateDate";
 import { BrowserIndexedDBStorage, type IStorage, TauriStorage } from "./storage";
 import _, { reduce } from "lodash";
-import { ChineseToneColorPalette, DECK_TAGS, DeckInfo, DEFAULT_FSRS_PARAM } from "./constants";
+import { ChineseToneColorPalette, DECK_TAGS, DeckInfo, deckSubtitle, hasMixedHskEditions, DEFAULT_FSRS_PARAM } from "./constants";
 import { isTauri } from "@tauri-apps/api/core";
 import { WebFileManager, type IFileManager } from "./fileManager";
 import { ChineseMandarinReading } from "./chinese";
@@ -70,6 +72,11 @@ export interface OverMaximumIntervalCard {
 }
 
 export interface DeckData {
+    hideNewVersionNotice?: boolean;
+    wordSync?: boolean;
+    independentWords?: number[];
+    syllabusSenses?: Record<number,{entry:number,reading:string,usage:string | null}>;
+    linkedWordSenses?: Record<number,string>;
     label?: string;
     deck: string[];
     tags: string[];
@@ -136,6 +143,9 @@ export interface WenbunConfig {
     // Dictionary
     isShowPlecoLink?: boolean;
     isShowDongLink?: boolean;
+    showExampleSentences?: boolean;
+    showExampleSentencePinyin?: boolean;
+    colorExampleSentencesByTone?: boolean;
     
     // chinese
     zh: {
@@ -192,6 +202,9 @@ const DEFAULT_CONFIG: DeepRequired<WenbunConfig> = {
     
     isShowPlecoLink: false,
     isShowDongLink: false,
+    showExampleSentences: true,
+    showExampleSentencePinyin: true,
+    colorExampleSentencesByTone: true,
     
     zh: {
         isColorBasedOnTone: true,
@@ -208,6 +221,8 @@ const DEFAULT_CONFIG: DeepRequired<WenbunConfig> = {
 }
 
 export type ReviewLog = {
+    eventId?: string;
+    undone?: boolean;
     deckId: string;
     cardId: number;
     log: FSRS.ReviewLog;
@@ -220,6 +235,9 @@ type AutoReviewGradeLog = {
 }
 
 export interface ProfileDataMeta {
+    revision?: string;
+    wordSyncIntroduced?: boolean;
+    wordSyncPaused?: boolean;
     _profileVersion?: number,
     clientVersion?: string, // semver
     modifiedAt?: string,
@@ -246,6 +264,25 @@ export enum DeckView {
 }
 
 export class App {
+    private localProfileRevision = 0;
+    get profileRevision() { return this.localProfileRevision; }
+    private pendingReviewUploads: ReviewLog[] = [];
+
+    async commitDeckChange(expectedRevision: number, apply: () => void) {
+        if (this.profileRevision !== expectedRevision) throw new Error('Close and reopen the preview. Your profile has changed.');
+        try {
+            apply();
+            this.invalidateWordIndex();
+            await this.save(false,true);
+        } catch (error) {
+            await this.load();
+            throw error;
+        }
+    }
+
+    private wordIndex?: ReturnType<typeof indexWords>;
+
+    invalidateWordIndex() { this.wordIndex = undefined; }
     decks: string[] = [];
     deckData: Record<string, DeckData> = {};
     config: WenbunConfig = DEFAULT_CONFIG;
@@ -396,6 +433,9 @@ export class App {
     }
     
     async load() {
+        this.invalidateWordIndex();
+        this.pendingReviewUploads = [];
+        this.localProfileRevision = await this.storage.load<number>("localProfileRevision") ?? 0;
         const [decks, deckData, config, reviewLogs, autoReviewGradeLog, meta, lastSyncTime] = await Promise.all([
             this.storage.load<string[]>(STORE_KEY_DECKS),
             this.storage.load<Record<string, DeckData>>(STORE_KEY_DECK_DATA),
@@ -415,25 +455,35 @@ export class App {
         this.lastSyncTime = lastSyncTime || new Date(0).toISOString();
         this.isLoadDone = true;
     }
-    async save(skipSync = false, awaitSync = false, updateMetaClientVersion = true) {
+    async save(skipSync = false, awaitSync = false, updateMetaClientVersion = true, preserveRevision = false) {
         applyColorScheme(this.getConfig(null).colorScheme);
         const isChanged = await this.isDataChanged();
         if (!isChanged) return;
         
         this.updateFontSize();
-        this.meta.modifiedAt = this.getNow().toISOString();
+        if (!preserveRevision) this.meta.modifiedAt = this.getNow().toISOString();
         this.meta._profileVersion = 1;
+        if (!preserveRevision) this.meta.revision = crypto.randomUUID();
         if (updateMetaClientVersion) this.meta.clientVersion = __APP_VERSION__;
-        await Promise.all([
-            this.storage.save(STORE_KEY_DECKS, this.decks),
-            this.storage.save(STORE_KEY_DECK_DATA, this.deckData),
-            this.storage.save(STORE_KEY_CONFIG, this.config),
-            this.storage.save(STORE_KEY_REVIEW_LOGS, this.reviewLogs),
-            this.storage.save(STORE_KEY_AUTO_REVIEW_GRADE_LOG, this.autoReviewGradeLog),
-            this.storage.save(STORE_KEY_META, this.meta),
-            this.storage.save(STORE_KEY_LAST_SYNC_TIME, this.lastSyncTime),
-        ]);
-        
+        const values = {
+            [STORE_KEY_DECKS]: this.decks,
+            [STORE_KEY_DECK_DATA]: this.deckData,
+            [STORE_KEY_CONFIG]: this.config,
+            [STORE_KEY_REVIEW_LOGS]: this.reviewLogs,
+            [STORE_KEY_AUTO_REVIEW_GRADE_LOG]: this.autoReviewGradeLog,
+            [STORE_KEY_META]: this.meta,
+            [STORE_KEY_LAST_SYNC_TIME]: this.lastSyncTime,
+        };
+        if (this.storage.saveProfile) {
+            await this.storage.saveProfile(values, this.localProfileRevision);
+            this.localProfileRevision++;
+        } else {
+            await Promise.all(Object.entries(values).map(([key,value]) => this.storage.save(key,value)));
+        }
+
+        for (const event of this.pendingReviewUploads.splice(0)) {
+            void this.profile.uploadReviewLog(event).catch(console.error);
+        }
         const isAutoSync = (await this.profile.getSyncMode()) === SyncMode.auto;
         if (!skipSync && isAutoSync) {
             const strategy = isTauri() ? SyncConflicAutoResolve.ask : SyncConflicAutoResolve.normalPush;
@@ -448,14 +498,15 @@ export class App {
     }
     
     async isDataChanged(): Promise<boolean> {
-        const [decks, deckData, config, reviewLogs, autoReviewGradeLog] = await Promise.all([
+        const [decks, deckData, config, reviewLogs, autoReviewGradeLog, meta] = await Promise.all([
             this.storage.load<string[]>(STORE_KEY_DECKS),
             this.storage.load<Record<string, DeckData>>(STORE_KEY_DECK_DATA),
             this.storage.load<WenbunConfig>(STORE_KEY_CONFIG),
             this.storage.load<ReviewLog[]>(STORE_KEY_REVIEW_LOGS),
             this.storage.load<AutoReviewGradeLog[]>(STORE_KEY_AUTO_REVIEW_GRADE_LOG),
+            this.storage.load<ProfileDataMeta>(STORE_KEY_META),
         ]);
-        return !_.isEqual(this.decks, decks) ||
+        return !_.isEqual(this.meta, meta) || !_.isEqual(this.decks, decks) ||
             !_.isEqual(this.deckData, deckData) ||
             !_.isEqual(this.config, config) ||
             !_.isEqual(this.reviewLogs, reviewLogs) ||
@@ -483,7 +534,8 @@ export class App {
             meta: this.meta
         }
     }
-    async tryImportProfile(profileData: any, includeReviewLogs = true, skipSync = false): Promise<boolean> {
+    async tryImportProfile(profileData: any, includeReviewLogs = true, skipSync = false, preserveRevision = false): Promise<boolean> {
+        this.invalidateWordIndex();
         // TODO: handle profile versioning
         // TODO: backup data
         // TODO: ensure structure
@@ -496,7 +548,7 @@ export class App {
                 this.reviewLogs = reviewLogs;
             }
             this.meta = meta;
-            await this.save(skipSync, undefined, false);
+            await this.save(skipSync, undefined, false, preserveRevision);
             return true;
         } catch (e) {
             return false;
@@ -537,7 +589,12 @@ export class App {
         const deckInfo = DeckInfo.find(d => d.id === deckId);
         const deck = await loadDeck(deckInfo?.src ?? `${deckId}.txt`);
         if (!deck) return undefined;
-        return this.getInitDeckData(deck, deckInfo?.tags ?? []);
+        const data = this.getInitDeckData(deck, deckInfo?.tags ?? []);
+        const edition = deckInfo?.src?.replace(/\.txt$/,'');
+        if (edition && Object.prototype.hasOwnProperty.call(syllabusSenses,edition)) {
+            data.syllabusSenses = _.cloneDeep(syllabusSenses[edition as keyof typeof syllabusSenses]);
+        }
+        return data;
     }
     
     getInitDeckData(words: string[], tags: DECK_TAGS[], customEntry?: Record<number, {r?: string, m?: string}>): DeckData {
@@ -568,6 +625,7 @@ export class App {
     }
     
     addDeck(deckLabel: string, deckData: DeckData, deckId?: string) {
+        this.invalidateWordIndex();
         if (!deckId) deckId = this.generateNewDeckId();
         deckData.label = deckLabel;
         this.deckData[deckId] = deckData;
@@ -577,6 +635,7 @@ export class App {
     }
     
     extendDeck(deckId: string, words: string[], customEntry?: Record<number, {r?: string, m?: string}>, ignoredIds: number[] = []) {
+        this.invalidateWordIndex();
         const deckData = this.deckData[deckId];
         if (!deckData) return;
         if (this.isDeckMeta(deckId)) return;
@@ -600,6 +659,7 @@ export class App {
     }
     
     async deleteDeck(deckId: string, confirmed = false): Promise<void> {
+        this.invalidateWordIndex();
         // confirmed optional parameter added as safety measure
         if (!confirmed) return;
         if (this.decks.includes(deckId)) {
@@ -797,7 +857,36 @@ export class App {
         this.setCard(deckId, cardId, schedulingCards[grade].card);
     }
     
+    matchingCopies(deckId: string, cardId: number) {
+        const data = this.deckData[deckId];
+        const source = {deckId,cardId,data};
+        if (!data.wordSync || this.meta.wordSyncPaused || data.independentWords?.includes(cardId)) return [source];
+        this.wordIndex ??= indexWords(this.deckData);
+        return compatibleCopies(source,this.wordIndex.get(wordKey(data, cardId)) ?? [source]);
+    }
+
+    clearCardSchedules(copies: ReturnType<App['matchingCopies']>) {
+        for (const {data,cardId} of copies) {
+            delete data.schedule[cardId];
+            if (data.warmUpIds) delete data.warmUpIds[cardId];
+            data.previouslyStudied = data.previouslyStudied.filter(id => id !== cardId);
+        }
+    }
+
+    private undoReview?: () => boolean;
+
+    undoLastReview(): boolean {
+        const undo = this.undoReview;
+        this.undoReview = undefined;
+        return undo?.() ?? false;
+    }
+
     rateCard(deckId: string, cardId: number, grade: FSRS.Grade, date?: Date): void {
+        const participants = this.matchingCopies(deckId,cardId);
+        const previous = participants.map(({data,cardId}) => ({
+            data,cardId,card:_.cloneDeep(data.schedule[cardId]),warm:data.warmUpIds?.[cardId],
+            studied:data.previouslyStudied.includes(cardId),
+        }));
         // if card is rated, remove from warm up
         this.stopWarmUp(deckId, cardId);
         
@@ -808,6 +897,11 @@ export class App {
         const fsrs = isPreviouslyStudied ? this.fsrsPrevStudied : this.fsrs;
         const schedulingCards = this.repeatCapped(fsrs, card, date ?? this.getNow());
         this.setCard(deckId, cardId, schedulingCards[grade].card);
+        for (const copy of participants) {
+            if (copy.deckId !== deckId || copy.cardId !== cardId) assignSchedule(copy, schedulingCards[grade].card);
+        }
+        const counters = [deckData.doneTodayNewCardCount,deckData.doneTodayPreviouslyStudiedCardCount,deckData.doneTodayReviewCount];
+        const result = _.cloneDeep(schedulingCards[grade].card);
         this.pushReviewLog(deckId, cardId, schedulingCards[grade].log);
         
         // if this is a previously studied card, remove it from the list and increase the count of done today previously studied cards by 1
@@ -828,6 +922,20 @@ export class App {
             //      so this is hopefully correct
             deckData.doneTodayReviewCount++;
         }
+        const event = this.reviewLogs.at(-1);
+        this.undoReview = () => {
+            if (!event || event !== this.reviewLogs.at(-1) || event.undone ||
+                previous.some(p => !_.isEqual(p.data.schedule[p.cardId],result))) return false;
+            for (const p of previous) {
+                if (p.card) p.data.schedule[p.cardId] = p.card;
+                else delete p.data.schedule[p.cardId];
+                if (p.warm !== undefined) (p.data.warmUpIds ??= {})[p.cardId] = p.warm;
+                if (p.studied && !p.data.previouslyStudied.includes(p.cardId)) p.data.previouslyStudied.push(p.cardId);
+            }
+            [deckData.doneTodayNewCardCount,deckData.doneTodayPreviouslyStudiedCardCount,deckData.doneTodayReviewCount] = counters;
+            event.undone = true;
+            return true;
+        };
         // otherwise do nothing
     }
     
@@ -1012,7 +1120,8 @@ export class App {
         if (!deckData.warmUpIds) return newCard;
         
         // randomly pick a warm up card
-        const warmUpIds = Object.keys(deckData.warmUpIds);
+        const warmUpIds = Object.keys(deckData.warmUpIds).filter(id => !deckData.ignoredIds?.includes(+id));
+        if (!warmUpIds.length) return newCard;
         const warmUpId = +warmUpIds[Math.floor(Math.random() * warmUpIds.length)];
         
         // if scheduled new cards count is 0, return the warm up card
@@ -1039,36 +1148,32 @@ export class App {
     getNewCards(deckId: string): number[] {
         const deckData = this.deckData[deckId];
         const groups = deckData.groups
-        const cards = groups.flatMap((g) => g.cardIds);
+        const cards = [...new Set(groups.flatMap((g) => g.cardIds))];
         const newCards = cards.filter((id) => this.getWenbunCustomState(deckId, id) === WenBunCustomState.New);
         return newCards;
     }
     
     getPreviouslyStudiedCard(deckId: string): number | undefined {
         const deckData = this.deckData[deckId];
-        if (!deckData) return undefined;
-        if (this.getConfig(deckId).startPreviouslyStudiedCardFromTheBack) {
-            return deckData.previouslyStudied?.[deckData.previouslyStudied.length - 1];
-        } else {
-            return deckData.previouslyStudied[0];
-        }
+        const available = deckData.previouslyStudied.filter(id => !deckData.ignoredIds?.includes(id));
+        return this.getConfig(deckId).startPreviouslyStudiedCardFromTheBack ? available.at(-1) : available[0];
     }
-    
     getNewCardsCount(deckId: string): number {
         return this.getNewCards(deckId).length;
     }
     getPreviouslyStudiedCardCount(deckId: string): number {
-        return this.deckData[deckId]?.previouslyStudied.length ?? 0;
+        const data = this.deckData[deckId];
+        return data?.previouslyStudied.filter(id => !data.ignoredIds?.includes(id)).length ?? 0;
     }
     getWarmUpCardsCount(deckId: string): number {
         if (!this.deckData[deckId]?.warmUpIds) return 0;
-        return Object.keys(this.deckData[deckId].warmUpIds).length;
+        return Object.keys(this.deckData[deckId].warmUpIds).filter(id => !this.deckData[deckId].ignoredIds?.includes(+id)).length;
     }
     
     pushReviewLog(deckId: string, cardId: number, log: FSRS.ReviewLog): void {
-        const reviewLog = {deckId, cardId, log};
+        const reviewLog = {deckId, cardId, log, eventId: crypto.randomUUID()};
         this.reviewLogs.push(reviewLog);
-        void this.profile.uploadReviewLog(reviewLog).catch(console.error);
+        this.pendingReviewUploads.push(reviewLog);
     }
     setCard(deckId: string, cardId: number, card: FSRS.Card): void {
         const deckData = this.deckData[deckId];
@@ -1121,14 +1226,14 @@ export class App {
         return ratingScheduledTimeStr;
     }
     getWenbunCustomState(deckId: string, cardId: number): WenBunCustomState {
+        if (this.deckData[deckId]?.ignoredIds?.includes(cardId)) {
+            return WenBunCustomState.Ignored;
+        }
         if (this.deckData[deckId]?.warmUpIds?.[cardId] !== undefined) {
             return WenBunCustomState.WarmUp;
         }
         if (this.deckData[deckId]?.previouslyStudied?.includes(cardId)) {
             return WenBunCustomState.PreviouslyStudied;
-        }
-        if (this.deckData[deckId]?.ignoredIds?.includes(cardId)) {
-            return WenBunCustomState.Ignored;
         }
         const card = this.getCard(deckId, cardId);
         switch (card?.state) {
@@ -1377,7 +1482,7 @@ export class App {
         
         const ids = this.getAllNonIgnoredIds(deckId);
         const totalCount = deckData.deck.length;
-        const previouslyStudiedCount = deckData.previouslyStudied.length;
+        const previouslyStudiedCount = this.getPreviouslyStudiedCardCount(deckId);
         const youngCount = ids.filter((id) => 
             this.getWenbunCustomState(deckId, id) === WenBunCustomState.ReviewYoung).length;
         const matureCount = ids.filter((id) => 
@@ -1424,7 +1529,9 @@ export class App {
     }
     getDeckInfo(deckId: string): typeof DeckInfo[number] {
         const deckData = this.deckData[deckId];
-        return DeckInfo.find((s) => s.id === deckId) ?? { 
+        const builtin = DeckInfo.find(deck => deck.id === deckId);
+        if (builtin) return {...builtin, subtitle: deckSubtitle(builtin, hasMixedHskEditions(this.decks))};
+        return {
             id: deckId, 
             title: deckData?.label ?? deckId, 
             subtitle: '',
@@ -1465,6 +1572,7 @@ export class App {
         cardIds.forEach(cardId => this._deleteCardFromDeckData(deckData, cardId));
     }
     _deleteCardFromDeckData(deckData: DeckData, cardId: number) {
+        this.invalidateWordIndex();
         deckData.deck[cardId] = "";
         delete deckData.schedule[cardId];
         deckData.groups.forEach(g => {
@@ -1472,6 +1580,7 @@ export class App {
         });
     }
     modifyCardWord(deckId: string, cardId: number, newWord: string) {
+        this.invalidateWordIndex();
         // only allowed for custom decks
         if (isBuiltinDeck(deckId)) return;
         const deckData = this.deckData[deckId];
@@ -1479,6 +1588,7 @@ export class App {
         deckData.deck[cardId] = newWord;
     }
     addEmptyCard(deckId: string) {
+        this.invalidateWordIndex();
         // only allowed for custom decks
         if (isBuiltinDeck(deckId)) return;
         const deckData = this.deckData[deckId];
@@ -1490,6 +1600,7 @@ export class App {
     }
     
     setCustomEntry(deckId: string, cardId: number, value: string, type: 'reading' | 'meaning'): void {
+        this.invalidateWordIndex();
         const deckData = this.deckData[deckId];
         if (!deckData) return;
         if (!deckData.customEntry) deckData.customEntry = {};
@@ -1556,7 +1667,7 @@ export class App {
     getAllDeckIdAndNamePairs(): {id: string, label?: string}[] {
         return Object.entries(this.deckData)
             .map(([id, data]) => {
-                const deckInfo = getDefaultDeckInfo(id);
+                const deckInfo = this.getDeckInfo(id);
                 if (isBuiltinDeck(id)) {
                     return {id, label: deckInfo.subtitle ? `${deckInfo.title} ${deckInfo.subtitle}` : deckInfo.title};
                 } else {
@@ -1646,16 +1757,17 @@ export class App {
             }, empty);
         }
         
-        const warmUpIds = Object.keys(deckData.warmUpIds ?? {}).map(Number);
+        const warmUpIds = Object.keys(deckData.warmUpIds ?? {}).map(Number).filter(id => !deckData.ignoredIds?.includes(id));
         const scheduledNewOrWarmUpCount = this.getScheduledNewOrWarmUpCardsCount(deckId);
         const scheduledNewCount = Math.max(0, this.getScheduledNewCardsCount(deckId));
         const newIds = this.getNewCards(deckId).slice(0, scheduledNewCount);
         const newOrWarmUpIds = [...warmUpIds, ...newIds].slice(0, scheduledNewOrWarmUpCount);
         
         const previouslyStudiedCount = this.getScheduledPreviouslyStudiedCardsCount(deckId);
+        const eligible = deckData.previouslyStudied.filter(id => !deckData.ignoredIds?.includes(id));
         const previouslyStudiedIds = this.getConfig(deckId).startPreviouslyStudiedCardFromTheBack
-            ? deckData.previouslyStudied.slice(-previouslyStudiedCount).reverse()
-            : deckData.previouslyStudied.slice(0, previouslyStudiedCount);
+            ? eligible.slice(Math.max(0, eligible.length - previouslyStudiedCount)).reverse()
+            : eligible.slice(0, previouslyStudiedCount);
         
         const reviewCount = this.getScheduledReviewCardsCount(deckId, true);
         const reviewIds = this.getTodaysScheduledCards(deckId).slice(0, reviewCount);

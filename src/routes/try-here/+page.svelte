@@ -174,14 +174,20 @@
 </div>
 
 <SlideablePopup bind:isOpen={showDictModal} onClose={() => (showDictModal = false)}>
-    <ZhDict
-        charData={getDictCharData()}
-        wordlist={wordlist}
-        toneColors={app.getChineseToneColorArray()}
-        zhReading={app.getConfig(null).zh.mandarinReading}
-        isShowPlecoLink={app.getConfig(null).isShowPlecoLink}
-        isShowDongLink={app.getConfig(null).isShowDongLink}
-    />
+    {#if isReady}
+        {@const config = app.getConfig(null)}
+        <ZhDict
+            charData={getDictCharData()}
+            wordlist={wordlist}
+            toneColors={app.getChineseToneColorArray()}
+            zhReading={config.zh.mandarinReading}
+            isShowPlecoLink={config.isShowPlecoLink}
+            isShowDongLink={config.isShowDongLink}
+            showExamples={showDictModal && config.showExampleSentences}
+            showExampleSentencePinyin={config.showExampleSentencePinyin}
+            exampleToneColors={config.colorExampleSentencesByTone ? config.zh.toneColors : undefined}
+        />
+    {/if}
 </SlideablePopup>
 
 <style>

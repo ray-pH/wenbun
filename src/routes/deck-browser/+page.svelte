@@ -1,8 +1,10 @@
 <script lang="ts">
     import { base } from '$app/paths';
     import { onMount } from "svelte";
+    import AddDeckPreview from "$lib/components/AddDeckPreview.svelte";
+    import type { DeckData as InstalledDeck } from "$lib/app";
     import { App } from "$lib/app";
-    import { DeckFilters, DeckInfo } from "$lib/constants";
+    import { DeckFilters, DeckInfo, deckSubtitle, hasMixedHskEditions } from "$lib/constants";
     import TopBar from "$lib/components/TopBar.svelte";
     import { SvelteMap } from "svelte/reactivity";
     import { loadDeck } from "$lib/util";
@@ -15,7 +17,16 @@
     let deckDataMap: SvelteMap<string, DeckData> = new SvelteMap()
     let isLoaded = false;
     let filterText = "";
-    let filteredDeckInfo = DeckInfo;
+    let showDeprecated = false;
+    const catalog = [
+        ...DeckInfo.filter(deck => deck.edition === 2026),
+        ...DeckInfo.filter(deck => deck.edition !== 2026 && !deck.deprecated),
+        ...DeckInfo.filter(deck => deck.deprecated),
+    ];
+    $: filteredDeckInfo = catalog.filter(deck =>
+        (showDeprecated || !deck.deprecated) &&
+        (!filterText || deck.subtitle.endsWith(' - ' + filterText)));
+    const showEditions = hasMixedHskEditions(DeckInfo.map(deck => deck.id));
     onMount(async () => {
         await app.init(null);
         initComponent();
@@ -39,37 +50,40 @@
         })
       );
     }
-    async function addDeck(deckId: string) {
-        await app.addDeckById(deckId);
-        await app.save(false, true);
-        app = app;
-    }
-    
-    function filter(filterText: string) {
-        if (!filterText.trim()) {
-            filteredDeckInfo = DeckInfo;
-        } else {
-            filteredDeckInfo = DeckInfo.filter((info) => {
-                const str = `${info.title} ${info.subtitle}`.toLowerCase();
-                return str.includes(filterText.toLowerCase());
-            });
+    let pending: {id: string, deck: InstalledDeck, label: string} | undefined;
+    let loadingDeck = false;
+    async function addDeck(id: string) {
+        if (loadingDeck || pending || app.decks.includes(id)) return;
+        loadingDeck = true;
+        try {
+            const deck = await app.getInitDeckDataById(id);
+            const info = DeckInfo.find(d => d.id === id);
+            if (deck && info) pending = {id, deck, label: info.title + ' ' + deckSubtitle(info, showEditions)};
+            else window.alert('Unable to load this deck. Please try again.');
+        } finally {
+            loadingDeck = false;
         }
     }
+
 </script>
 
+{#if pending}
+    <AddDeckPreview {app} {...pending} onClose={() => pending = undefined} onAdded={() => {pending = undefined; app = app;}}/>
+{/if}
 <TopBar title="Browse Decks"></TopBar>
 <div class="main-container">
     {#if isLoaded}
         <div class="top-container">
             <div class="filter-container">
-                <span class="filter-label">Filter:</span>
-                <select class="filter-select" bind:value={filterText} onchange={() => filter(filterText)}>
+                <label for="deck-variant">Filter:</label>
+                <select id="deck-variant" class="filter-select" bind:value={filterText}>
                     <option value=""></option>
                     {#each DeckFilters as filter}
                         <option value={filter}>{filter}</option>
                     {/each}
                 </select>
             </div>
+            <label class="deprecated-filter"><input type="checkbox" bind:checked={showDeprecated}/> Show deprecated</label>
         </div>
         {#if filterText.trim() === ''}
             <div class="custom-deck-upload-container">
@@ -95,8 +109,9 @@
                                 class="deck-card-subtitle"
                                 style={`--subtitle-color: ${info.color ?? 'var(--theme-deck-browser-subtitle, var(--theme-muted, #00000080))'}`}
                             >
-                                {info.subtitle}
+                                {deckSubtitle(info, showEditions)}
                             </span>
+                            {#if info.deprecated}<span class="deprecated-label">Deprecated</span>{/if}
                         </div>
                         <div class="right">
                             <span class="deck-card-count">{deckDataMap.get(info.id)?.cardCount ?? 0} cards</span>
@@ -125,8 +140,23 @@
         margin: 1em 0;
         padding-top: 1em;
     }
+    .top-container, .filter-container, .deprecated-filter {
+        display: flex;
+        align-items: center;
+        gap: .5em;
+    }
     .top-container {
+        justify-content: center;
+        flex-wrap: wrap;
+        gap: .65em 1.25em;
         margin-bottom: 1em;
+        width: 90vw;
+    }
+    .deprecated-label {
+        display: block;
+        margin-top: .25em;
+        color: var(--theme-muted, #555);
+        font-size: .8em;
     }
     .filter-select {
         padding: 0.5em;
@@ -171,6 +201,7 @@
         }
         .right {
             text-align: right;
+            white-space: nowrap;
         }
     }
     .deck-add-button {

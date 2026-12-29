@@ -1,4 +1,6 @@
 # Add project specific ProGuard rules here.
+# Tauri loads this app-local plugin and its command by reflection.
+-keep class com.wenbun.learn.AndroidSettingsPlugin { *; }
 # You can control the set of applied configuration files using the
 # proguardFiles setting in build.gradle.
 #
