@@ -106,6 +106,55 @@ describe('shared review lifecycle', () => {
         expect(a.undoLastReview()).toBe(false);
     });
 
+    it('redo restores the exact shared schedules, counters and one review event across repeated cycles', () => {
+        const a = fixture();
+        a.deckData.second.previouslyStudied = [1,0];
+        a.deckData.first.warmUpIds = {0:2};
+        const before = structuredClone(a.deckData);
+        a.rateCard('second',0,Rating.Good,new Date('2026-12-01T12:00:00Z'));
+        const after = structuredClone(a.deckData), eventId = a.reviewLogs[0].eventId;
+        for (let n = 1; n <= 2; n++) {
+            expect(a.undoLastReview()).toBe(true);
+            expect(a.deckData).toEqual(before);
+            expect(a.reviewLogs[0]).toMatchObject({eventId,undone:true,undoRevision:n*2-1});
+            expect(a.redoLastReview()).toBe(true);
+            expect(a.deckData).toEqual(after);
+            expect(a.reviewLogs).toHaveLength(1);
+            expect(a.reviewLogs[0]).toMatchObject({eventId,undone:false,undoRevision:n*2});
+        }
+    });
+
+    it('refuses stale redo without overwriting newer progress, and clears redo after a new rating', () => {
+        const a = fixture();
+        a.rateCard('second',0,Rating.Good);
+        expect(a.undoLastReview()).toBe(true);
+        a.deckData.first.warmUpIds = {0:3};
+        const changed = structuredClone(a.deckData);
+        expect(a.redoLastReview()).toBe(false);
+        expect(a.deckData).toEqual(changed);
+        expect(a.reviewLogs[0].undone).toBe(true);
+        a.rateCard('second',0,Rating.Hard);
+        expect(a.undoLastReview()).toBe(true);
+        a.rateCard('second',1,Rating.Easy);
+        expect(a.redoLastReview()).toBe(false);
+    });
+
+    it('merges the latest undo or redo state regardless of device order', async () => {
+        const {combineReviewEvents} = await import('./deviceProgress');
+        const a = fixture();
+        a.rateCard('second',0,Rating.Good);
+        const initial = structuredClone(a.reviewLogs[0]);
+        expect(a.undoLastReview()).toBe(true);
+        const undone = structuredClone(a.reviewLogs[0]);
+        expect(a.redoLastReview()).toBe(true);
+        const redone = structuredClone(a.reviewLogs[0]);
+        for (const entries of [[initial,undone,redone],[redone,initial,undone]]) {
+            expect(combineReviewEvents(...entries.map(entry => [entry]))).toEqual([redone]);
+        }
+        expect(combineReviewEvents([initial],[{...initial,undone:true}])[0].undone).toBe(true);
+        expect(combineReviewEvents([{...initial,undone:true}],[initial])[0].undone).toBe(true);
+    });
+
     it('resets schedules in participating decks while retaining log entries, ignored flags and excluded decks', () => {
         const a = fixture();
         a.rateCard('second',0,Rating.Easy);

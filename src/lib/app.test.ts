@@ -9,6 +9,21 @@ const now = new Date("2025-01-10T12:00:00Z");
 const day = 86400000;
 const grades = [FSRS.Rating.Again, FSRS.Rating.Hard, FSRS.Rating.Good, FSRS.Rating.Easy] as const;
 
+describe('review history visibility', () => {
+    it('defaults on for older profiles and supports global and deck-specific settings', () => {
+        const app = new App();
+        app.config = { zh: {}, enableNextButtonKey: false, nextButtonKeyCodes: [] };
+        app.deckData[deck] = app.getInitDeckData(['test'], []);
+        expect(app.getConfig(null).showReviewUndoRedo).toBe(true);
+        expect(app.getConfig(deck).showReviewUndoRedo).toBe(true);
+        app.config.showReviewUndoRedo = false;
+        expect(app.getConfig(deck).showReviewUndoRedo).toBe(false);
+        app.deckData[deck].deckConfig = {showReviewUndoRedo: true};
+        expect(app.getConfig(deck).showReviewUndoRedo).toBe(true);
+        expect(app.getConfig(null).showReviewUndoRedo).toBe(false);
+    });
+});
+
 function createApp(): App {
     const app = new App();
     app.deckData[deck] = app.getInitDeckData(["test"], []);

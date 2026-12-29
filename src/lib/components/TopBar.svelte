@@ -4,6 +4,7 @@
     import { get } from 'svelte/store';
     import { navigationHistory, canGoBack } from '$lib/navigation';
     import { ManualSyncStatus } from '$lib/profile';
+    import type { Snippet } from 'svelte';
 
     interface Props {
 		title: string;
@@ -17,10 +18,11 @@
 		isSyncing?: boolean; // animation
 		syncButtonCallback?: () => Promise<void>;
 		deckId?: string; // for settings
+		leftActions?: Snippet;
 	}
     let { 
         title, noBack, backUrl, prohibitedBackUrls, isSettings, backConfirmCallback,
-        syncStatus, syncButtonCallback, isSyncing, deckId,
+        syncStatus, syncButtonCallback, isSyncing, deckId, leftActions,
     }: Props = $props();
     
     function goBack() {
@@ -62,6 +64,7 @@
                 <i class="fa-solid fa-chevron-left"></i>
             </button>
         {/if}
+        {#if leftActions}{@render leftActions()}{/if}
     </div>
     <div class="center">
         <span class="title">{title}</span>
@@ -114,6 +117,7 @@
     .right {
         margin-right: 1em;
     }
+    .left { display: flex; align-items: center; }
     .center {
         position: absolute;
         left: 50%;

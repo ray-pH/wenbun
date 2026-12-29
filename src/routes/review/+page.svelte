@@ -236,7 +236,7 @@
             onAcceptGrade: acceptAutoGrade,
         });
     }
-    let canUndo = false, savingGrade = false;
+    let canUndo = false, canRedo = false, savingGrade = false;
     async function onReviewButtonClick(grade: FSRS.Grade) {
         if (savingGrade || currentCardId === undefined) return;
         savingGrade = true;
@@ -244,6 +244,7 @@
             app.rateCard(currentDeckId,currentCardId,grade);
             await app.save();
             canUndo = true;
+            canRedo = false;
             nextCard();
         } catch (error) {
             window.alert(String(error));
@@ -252,13 +253,35 @@
     }
     async function undoReview() {
         if (savingGrade || !canUndo) return;
-        canUndo = false;
-        if (!app.undoLastReview()) return;
+        savingGrade = true;
         try {
+            canUndo = false;
+            if (!app.undoLastReview()) {
+                window.alert('This review changed and can no longer be undone.');
+                return;
+            }
             await app.save();
+            canRedo = true;
             isDoneToday = false;
             nextCard();
         } catch(error) { window.alert(String(error)); window.location.reload(); }
+        finally { savingGrade = false; }
+    }
+    async function redoReview() {
+        if (savingGrade || !canRedo) return;
+        savingGrade = true;
+        try {
+            canRedo = false;
+            if (!app.redoLastReview()) {
+                window.alert('This review changed and can no longer be redone.');
+                return;
+            }
+            await app.save();
+            canUndo = true;
+            isDoneToday = false;
+            nextCard();
+        } catch(error) { window.alert(String(error)); window.location.reload(); }
+        finally { savingGrade = false; }
     }
     function getReviewButtonClass(grade: FSRS.Grade): string {
         switch (grade) {
@@ -390,9 +413,15 @@
 </script>
 
 
-<TopBar title={title} deckId={metaDeckId}></TopBar>
+<TopBar title={title} deckId={metaDeckId}>
+    {#snippet leftActions()}
+        {#if isPageReady && !data.isExtraStudy && app.getConfig(metaDeckId).showReviewUndoRedo}
+            <button class="history-button" disabled={!canUndo || savingGrade} onclick={undoReview} title="Undo last review" aria-label="Undo last review"><i class="fa-solid fa-rotate-left" aria-hidden="true"></i><span>Undo</span></button>
+            <button class="history-button" disabled={!canRedo || savingGrade} onclick={redoReview} title="Redo last review" aria-label="Redo last review"><i class="fa-solid fa-rotate-right" aria-hidden="true"></i><span>Redo</span></button>
+        {/if}
+    {/snippet}
+</TopBar>
 <div class="container">
-    {#if canUndo}<button class="button" disabled={savingGrade} onclick={undoReview}>Undo last review</button>{/if}
     {#if isDoneToday} 
         <div style="margin-top: 2em">You have done today's review.</div>
         <div class="bottom-container">
@@ -592,6 +621,12 @@
 {/snippet}
 
 <style>
+    .history-button { display: inline-flex; align-items: center; justify-content: center; min-width: 2.25em; min-height: 2.25em; border: 0; background: transparent; color: inherit; cursor: pointer; border-radius: .5em; padding: .5em .6em; font: inherit; }
+    .history-button span { margin-left: .35em; font-size: .8em; }
+    .history-button:hover:not(:disabled) { background: var(--theme-top-bar-icon-button-hover, var(--theme-overlay, #00000050)); }
+    .history-button:disabled { opacity: .4; cursor: default; }
+    .history-button:focus-visible { outline: 2px solid currentColor; outline-offset: -2px; }
+    @media (max-width: 600px) { .history-button { padding: .5em; } .history-button span { display: none; } }
     .container {
         display: flex;
         flex-direction: column;
