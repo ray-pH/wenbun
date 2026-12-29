@@ -36,6 +36,26 @@
                     <li>Turn examples, pinyin, and tone colors on or off independently in <b>Settings → Dictionary</b>. All three are on by default and can be overridden per deck.</li>
                 </ul>
             </li>
+            <li>
+                <b>HSK 3.0 decks:</b> Added the 2026 exam syllabus for all levels, with Simplified, Traditional, and Cantonese deck options.
+                <ul>
+                    <li>The 2026 decks appear first in <b>Browse Decks</b>. Check <b>Show deprecated</b> to find the 2021 decks. If you have decks from both editions, their labels include the year.</li>
+                    <li>Open <b>Preview update</b> on a 2021 deck to compare card totals and see which words stay, enter, or leave the level. Expand a category to browse the words, their readings, and meanings.</li>
+                    <li>Updating keeps your review progress. Cards that leave the level stay in the updated deck as ignored cards, and you can restore them from the deck’s card list.</li>
+                    <li>Hide the update notice for an individual deck under <b>Deck Settings → Word Sync</b>.</li>
+                </ul>
+            </li>
+            <li>
+                <b>Shared word progress:</b> Matching cards can share a review schedule across decks. Ignored copies can still share progress, so a word that moves to another HSK level can pick up where you left off.
+                <ul>
+                    <li>When adding a deck with matching words, you can review the matches and turn sharing off before adding it. Decks with no matches are added immediately.</li>
+                    <li>If matching copies have different schedules, readings, or meanings, choose which progress to share or keep the copies independent.</li>
+                    <li>Manage sharing for individual decks or pause it for all decks under <b>Settings → Word Sync</b>. See the <a href="{base}/faq">FAQ</a> for how updates and ignored cards work.</li>
+                </ul>
+            </li>
+            <li>
+                <b>Review progress:</b> Undo the last review from the review screen, or reset selected cards from the deck’s card list. The reset prompt shows how many cards and decks will be affected.
+            </li>
             <li>Improved <b>offline data</b> downloads.</li>
         </ul>
 

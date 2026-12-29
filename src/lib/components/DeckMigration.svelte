@@ -105,12 +105,17 @@
             if (data.subDeckIds) data.subDeckIds = [...new Set(data.subDeckIds.map(sub => sub === id ? next.id : sub))];
         }
         const decks = draft;
-        await app.commitDeckChange(revision,() => {
-            app.deckData = decks;
-            app.decks = [...new Set(app.decks.map(d => d === id ? next.id : d))];
-            app.reviewLogs = app.reviewLogs.map(log => log.deckId === id && ids[log.cardId] !== undefined ?
-                {...log, deckId:next.id, cardId:ids[log.cardId]} : log);
-        });
+        try {
+            await app.commitDeckChange(revision,() => {
+                app.deckData = decks;
+                app.decks = [...new Set(app.decks.map(d => d === id ? next.id : d))];
+                app.reviewLogs = app.reviewLogs.map(log => log.deckId === id && ids[log.cardId] !== undefined ?
+                    {...log, deckId:next.id, cardId:ids[log.cardId]} : log);
+            });
+        } catch (error) {
+            app = app;
+            throw error;
+        }
         onDone(next.id);
     }
 </script>
@@ -118,67 +123,67 @@
     <aside><div><strong>New version available</strong><div>2026 exam syllabus</div></div>
         <button class="button" disabled={busy} onclick={preview}>Preview update</button></aside>
     {#if error}<p role="alert">{error}</p>{/if}
-    {#if open}
-        <Popup isOpen={open} onClose={() => open = false}>
-            <h2>Update {info?.title}</h2>
-            <p><strong>{currentCardCount.toLocaleString()} cards</strong> in your current deck
-                → <strong>{newSyllabusCardCount.toLocaleString()} cards</strong> in the 2026 syllabus</p>
-            <div class="summary">
-                <div><strong>{categories[0]?.words.length ?? 0}</strong><span>Stay</span></div>
-                <div><strong>{(categories[1]?.words.length ?? 0) + (categories[2]?.words.length ?? 0)}</strong><span>Added to this level</span></div>
-                <div><strong>{(categories[3]?.words.length ?? 0) + (categories[4]?.words.length ?? 0)}</strong><span>Leave this level</span></div>
-            </div>
-            <h3>Syllabus details</h3>
-            {#each categories as category (category.label)}
-                <details ontoggle={event => {
-                    expanded[category.label] = event.currentTarget.open;
-                    if (expanded[category.label] && category.words.length) void loadDictionary();
-                }}>
-                    <summary>{category.words.length} · {category.label}</summary>
-                    {#if expanded[category.label]}
-                        {#if !category.words.length}
-                            <p class="list-status">No words in this category.</p>
-                        {:else}
-                            {#if dictionaryLoading}<p class="list-status" role="status">Loading readings and meanings…</p>{/if}
-                            {#if dictionaryUnavailable}<p class="list-status">Dictionary details are unavailable.</p>{/if}
-                            <!-- svelte-ignore a11y_no_noninteractive_tabindex (Allow keyboard users to scroll the word list.) -->
-                            <div class="word-table" tabindex="0" role="region" aria-label={category.label}>
-                                <table>
-                                    <thead><tr><th scope="col">Word</th><th scope="col">{cantonese ? 'Jyutping' : 'Pinyin'}</th><th scope="col">Meaning</th></tr></thead>
-                                    <tbody>
-                                        {#each category.words as entry}
-                                            {@const reading = (!cantonese && entry.pinyin) || dictionary?.getReading(entry.word, cantonese ? 'yue' : 'zh')}
-                                            {@const meaning = dictionary?.getMeaning(entry.word)}
-                                            <tr>
-                                                <th scope="row" class="chinese-font">{traditional && dictionary ? dictionary.toTraditional(entry.word) : entry.word}</th>
-                                                <td>{reading || '—'}</td>
-                                                <td class="meaning"><span title={meaning}>{meaning || '—'}</span></td>
-                                            </tr>
-                                        {/each}
-                                    </tbody>
-                                </table>
-                            </div>
-                        {/if}
+{/if}
+{#if open}
+    <Popup isOpen={open} onClose={() => open = false}>
+        <h2>Update {info?.title}</h2>
+        <p><strong>{currentCardCount.toLocaleString()} cards</strong> in your current deck
+            → <strong>{newSyllabusCardCount.toLocaleString()} cards</strong> in the 2026 syllabus</p>
+        <div class="summary">
+            <div><strong>{categories[0]?.words.length ?? 0}</strong><span>Stay</span></div>
+            <div><strong>{(categories[1]?.words.length ?? 0) + (categories[2]?.words.length ?? 0)}</strong><span>Added to this level</span></div>
+            <div><strong>{(categories[3]?.words.length ?? 0) + (categories[4]?.words.length ?? 0)}</strong><span>Leave this level</span></div>
+        </div>
+        <h3>Syllabus details</h3>
+        {#each categories as category (category.label)}
+            <details ontoggle={event => {
+                expanded[category.label] = event.currentTarget.open;
+                if (expanded[category.label] && category.words.length) void loadDictionary();
+            }}>
+                <summary>{category.words.length} · {category.label}</summary>
+                {#if expanded[category.label]}
+                    {#if !category.words.length}
+                        <p class="list-status">No words in this category.</p>
+                    {:else}
+                        {#if dictionaryLoading}<p class="list-status" role="status">Loading readings and meanings…</p>{/if}
+                        {#if dictionaryUnavailable}<p class="list-status">Dictionary details are unavailable.</p>{/if}
+                        <!-- svelte-ignore a11y_no_noninteractive_tabindex (Allow keyboard users to scroll the word list.) -->
+                        <div class="word-table" tabindex="0" role="region" aria-label={category.label}>
+                            <table>
+                                <thead><tr><th scope="col">Word</th><th scope="col">{cantonese ? 'Jyutping' : 'Pinyin'}</th><th scope="col">Meaning</th></tr></thead>
+                                <tbody>
+                                    {#each category.words as entry}
+                                        {@const reading = (!cantonese && entry.pinyin) || dictionary?.getReading(entry.word, cantonese ? 'yue' : 'zh')}
+                                        {@const meaning = dictionary?.getMeaning(entry.word)}
+                                        <tr>
+                                            <th scope="row" class="chinese-font">{traditional && dictionary ? dictionary.toTraditional(entry.word) : entry.word}</th>
+                                            <td>{reading || '—'}</td>
+                                            <td class="meaning"><span title={meaning}>{meaning || '—'}</span></td>
+                                        </tr>
+                                    {/each}
+                                </tbody>
+                            </table>
+                        </div>
                     {/if}
-                </details>
-            {/each}
-            <p>Words leaving this level stay in your deck as ignored cards. You can restore them in the deck editor. They still share progress when sync is enabled.</p>
-            {#if conflicts.length}
-                <h3>Choose which progress or edits to keep</h3>
-                <button class="button" onclick={() => choices = Object.fromEntries(conflicts.map(c => [c.oldId,'both']))}>Keep both copies for all</button>
-                {#each conflicts as c}<label>{c.word} · {destination.syllabusSenses?.[c.targetId]?.reading || destination.customEntry?.[c.targetId]?.r || ''}
-                    <small>Previous: {app.deckData[id].schedule[c.oldId]?.reps ?? 0} reviews · 2026: {destination.schedule[c.targetId]?.reps ?? 0} reviews</small>
-                    <select bind:value={choices[c.oldId]}><option value="">Choose…</option><option value="current">Use installed 2026 copy</option><option value="previous">Use previous edition</option><option value="both">Keep both independently</option></select>
-                </label>{/each}
-            {/if}
-            <footer><button class="button invert" onclick={() => open = false}>Cancel</button>
-            <button class="button" disabled={conflicts.some(c => !choices[c.oldId])} onclick={prepare}>Continue</button></footer>
-        </Popup>
-    {/if}
-    {#if draft}
-        <SyncPreview decks={draft} focusId={next.id} heading="Confirm deck update" paused={!!app.meta.wordSyncPaused}
-            enabled={prefersSync && !app.meta.wordSyncPaused} onClose={() => draft = undefined} onApply={apply}/>
-    {/if}
+                {/if}
+            </details>
+        {/each}
+        <p>Words leaving this level move to the “Ignored cards from previous version” group at the bottom of your deck. You can restore them in the deck editor. They still share progress when sync is enabled.</p>
+        {#if conflicts.length}
+            <h3>Choose which progress or edits to keep</h3>
+            <button class="button" onclick={() => choices = Object.fromEntries(conflicts.map(c => [c.oldId,'both']))}>Keep both copies for all</button>
+            {#each conflicts as c}<label>{c.word} · {destination.syllabusSenses?.[c.targetId]?.reading || destination.customEntry?.[c.targetId]?.r || ''}
+                <small>Previous: {app.deckData[id].schedule[c.oldId]?.reps ?? 0} reviews · 2026: {destination.schedule[c.targetId]?.reps ?? 0} reviews</small>
+                <select bind:value={choices[c.oldId]}><option value="">Choose…</option><option value="current">Use installed 2026 copy</option><option value="previous">Use previous edition</option><option value="both">Keep both independently</option></select>
+            </label>{/each}
+        {/if}
+        <footer><button class="button invert" onclick={() => open = false}>Cancel</button>
+        <button class="button" disabled={conflicts.some(c => !choices[c.oldId])} onclick={prepare}>Continue</button></footer>
+    </Popup>
+{/if}
+{#if draft && next}
+    <SyncPreview decks={draft} focusId={next.id} heading="Confirm deck update" paused={!!app.meta.wordSyncPaused}
+        enabled={prefersSync && !app.meta.wordSyncPaused} onClose={() => draft = undefined} onApply={apply}/>
 {/if}
 <style>
     .summary {display:flex;gap:.7em;flex-wrap:wrap;margin:1em 0} .summary div {flex:1;min-width:7em;padding:.7em;border-radius:.5em;background:var(--theme-surface,#eee);border:1px solid var(--theme-border,#ccc)} .summary strong,.summary span {display:block}

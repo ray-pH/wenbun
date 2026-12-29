@@ -145,6 +145,22 @@ describe('shared review lifecycle', () => {
 });
 
 describe('migration ordering and repeatability', () => {
+    it('moves removed syllabus cards into one final ignored group and keeps their progress', () => {
+        const app = new App();
+        const old = app.getInitDeckData(['旧','留','个人'], []);
+        old.groups = [{label:'First',cardIds:[0,1,2]},{label:'Second',cardIds:[0]}];
+        old.schedule[0] = createEmptyCard(new Date('2026-12-01'));
+        const destination = app.getInitDeckData(['留','旧'], []);
+        destination.groups = [{label:'Existing',cardIds:[0,1]}];
+        const {target, ids} = mergeEdition(old, destination, new Set(['旧','留']), new Set(['留']), true, {});
+        const removed = target.groups.at(-1)!;
+        expect(removed).toEqual({label:'Ignored cards from previous version',cardIds:[ids[0]]});
+        expect(target.groups.slice(0,-1).every(group => !group.cardIds.includes(ids[0]))).toBe(true);
+        expect(target.ignoredIds).toContain(ids[0]);
+        expect(target.schedule[ids[0]]).toEqual(old.schedule[0]);
+        expect(target.ignoredIds).not.toContain(ids[2]);
+    });
+
     it.each([false,true])('carries progress when the destination level is installed first: %s', earlierDestination => {
         const app = new App();
         const old = app.getInitDeckData(['外卖','保留','废','个人'],[]);
@@ -171,7 +187,7 @@ describe('migration ordering and repeatability', () => {
         old.groups=[{label:'Friday',cardIds:[0,1]}]; dest.groups=[{label:'Friday',cardIds:[0]}];
         const {target} = mergeEdition(old,dest,new Set(old.deck),new Set(dest.deck),true,{});
         app.deckData.merged=target;
-        expect(target.groups.map(g => g.label)).toContain('Friday (2021 standard)');
+        expect(target.groups.at(-1)?.label).toBe('Ignored cards from previous version');
         expect(app.getNewCards('merged')).toEqual([0,1]);
     });
 

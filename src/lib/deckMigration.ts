@@ -38,6 +38,7 @@ export function mergeEdition(old: DeckData, destination: DeckData, oldWords: Set
     const {mapping, conflicts} = mapOldCards(old, target);
     if (conflicts.some(c => !choices[c.oldId])) throw new Error('Resolve the migration conflicts first.');
     const ids: number[] = [];
+    const removedIds = new Set<number>();
     const ignored = new Set(target.ignoredIds);
     const independent = new Set(target.independentWords);
     const studied = new Set(target.previouslyStudied);
@@ -51,7 +52,8 @@ export function mergeEdition(old: DeckData, destination: DeckData, oldWords: Set
         if (old.independentWords?.includes(oldId)) independent.add(id);
         if (old.linkedWordSenses?.[oldId]) (target.linkedWordSenses ??= {})[id] = old.linkedWordSenses[oldId];
         if ((split || matched === undefined) && old.syllabusSenses?.[oldId]) (target.syllabusSenses ??= {})[id] = old.syllabusSenses[oldId];
-        if (old.ignoredIds?.includes(oldId) || (oldWords.has(word) && !newWords.has(word))) ignored.add(id);
+        if (oldWords.has(word) && !newWords.has(word)) removedIds.add(id);
+        if (old.ignoredIds?.includes(oldId) || removedIds.has(id)) ignored.add(id);
         if (choices[oldId] !== 'current') {
             if (old.schedule[oldId]) target.schedule[id] = _.cloneDeep(old.schedule[oldId]);
             if (old.customEntry?.[oldId]) (target.customEntry ??= {})[id] = {...old.customEntry[oldId]};
@@ -74,8 +76,14 @@ export function mergeEdition(old: DeckData, destination: DeckData, oldWords: Set
         target.doneTodayReviewCount = old.doneTodayReviewCount;
         target.groups = [];
     }
+    // A removed card belongs to one dedicated group, even if it appeared in
+    // several custom groups or in a previously installed successor.
+    for (const group of target.groups) {
+        group.cardIds = group.cardIds.filter(id => !removedIds.has(id));
+    }
+    target.groups = target.groups.filter(group => group.cardIds.length > 0);
     for (const group of old.groups) {
-        const cardIds = group.cardIds.flatMap(id => ids[id] === undefined ? [] : [ids[id]]);
+        const cardIds = group.cardIds.flatMap(id => ids[id] === undefined || removedIds.has(ids[id]) ? [] : [ids[id]]);
         if (!cardIds.length) continue;
         let label = group.label;
         if (target.groups.some(g => g.label === label && _.isEqual(g.cardIds, cardIds))) continue;
@@ -87,7 +95,15 @@ export function mergeEdition(old: DeckData, destination: DeckData, oldWords: Set
         target.groups.push({label,cardIds});
     }
     const grouped = new Set(target.groups.flatMap(g => g.cardIds));
-    const remaining = target.deck.map((_,i) => i).filter(i => !grouped.has(i));
+    const remaining = target.deck.map((_,i) => i).filter(i => !grouped.has(i) && !removedIds.has(i));
     if (remaining.length) target.groups.push({label:'2026 syllabus', cardIds:remaining});
+    if (removedIds.size) {
+        let label = 'Ignored cards from previous version';
+        let suffix = 2;
+        while (target.groups.some(group => group.label === label)) {
+            label = `Ignored cards from previous version (${suffix++})`;
+        }
+        target.groups.push({label, cardIds: [...removedIds]});
+    }
     return {target, ids};
 }
