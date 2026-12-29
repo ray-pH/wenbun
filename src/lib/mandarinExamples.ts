@@ -1,5 +1,6 @@
 import { CHINESE_EXAMPLES_SRC } from "./constants";
 import { pinyin } from "pinyin-pro";
+import type { ChineseCharacterWordlist } from './chinese';
 
 type Sentence = [id: number, author: string, text: string, license: string];
 
@@ -10,9 +11,16 @@ export interface MandarinExamples {
     examples: Record<number, [mandarin: Sentence, english: Sentence]>;
 }
 
+export function exampleSentenceText(text: string, script: 'simplified' | 'traditional' | undefined,
+    wordlist: Pick<ChineseCharacterWordlist, 'toSimplified' | 'toTraditional'>): string {
+    if (script === 'simplified') return wordlist.toSimplified(text);
+    if (script === 'traditional') return wordlist.toTraditional(text);
+    return text;
+}
+
 export function annotateMandarinExample(text: string, simplified: string) {
     const characters = Array.from(text);
-    // Use simplified input for phrase recognition while displaying Tatoeba's original text.
+    // Use simplified input for phrase recognition while displaying the selected script.
     const input = characters.length === Array.from(simplified).length ? simplified : text;
     const readings = pinyin(input, { type: "all" });
     const chunks = characters.map((character, index) => {

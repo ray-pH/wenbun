@@ -28,6 +28,13 @@
     <div class="changelog-container">
         Changelog
 
+        <h4>v0.31.1 (2026-12-29)</h4>
+        <ul>
+            <li>Fixed missing dictionary entries in the 2026 HSK decks.</li>
+            <li>Example sentences now match the deck’s simplified or traditional characters.</li>
+            <li>Moved review Undo to the top bar, added Redo, and added a setting to hide both buttons.</li>
+        </ul>
+
         <h4>v0.31.0 (2026-12-29)</h4>
         <ul>
             <li>

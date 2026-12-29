@@ -10,6 +10,7 @@
     
     let decks: DeckWords[]= [];
     let zhWordlist = new ChineseCharacterWordlist();
+    let extendedWordlist = new ChineseCharacterWordlist();
     let dictionaryCheckResult: {
         id: string;
         totalWordCount: number;
@@ -22,7 +23,10 @@
     }[] = []
     
     onMount(async() => {
-        await zhWordlist.init('zh', true);
+        // Test 2026 decks against the core dictionary even though HSK 7–9
+        // also enables the extended dictionary during review. The original
+        // HSK 7–9 deck relies on that extended dictionary for many words.
+        await Promise.all([zhWordlist.init('zh', false), extendedWordlist.initDictionary(true)]);
         await Promise.all(
             MainDeckInfo.map(async d => {
                 const words = await loadDeck(d.src);
@@ -36,10 +40,11 @@
     
     function checkDictionaryHealth(deck: DeckWords[]) {
         for (const d of deck) {
-            const missingWords = getMissingWordsFromDict(d.words);
+            const dictionary = d.id === 'hsk7-v3.0' ? extendedWordlist : zhWordlist;
+            const missingWords = getMissingWordsFromDict(d.words, dictionary);
             const totalWordCount = d.words.length;
             const totalWordsWithDictData = totalWordCount - missingWords.length;
-            const wordsWithDictData = d.words.filter(w => isWordExist(w));
+            const wordsWithDictData = d.words.filter(w => isWordExist(w, dictionary));
             const missingWordsFromHanziWriterSimplified = getMissingWordsFromHanziWriter(wordsWithDictData, 'simplified');
             const missingWordsFromHanziWriterTraditional = getMissingWordsFromHanziWriter(wordsWithDictData, 'traditional');
             const totalWordsSupportedByHanziWriterSimplified = totalWordsWithDictData - missingWordsFromHanziWriterSimplified.length;
@@ -61,8 +66,8 @@
     function take<T>(arr: T[], n: number): T[] {
         return arr.slice(0, n);
     }
-    function getMissingWordsFromDict(words: string[]): string[] {
-        return words.filter(w => !isWordExist(w));
+    function getMissingWordsFromDict(words: string[], dictionary: ChineseCharacterWordlist): string[] {
+        return words.filter(w => !isWordExist(w, dictionary));
     }
     function getMissingWordsFromHanziWriter(words: string[], script: 'simplified' | 'traditional'): string[] {
         const convertedWords = words.map(w => script === 'traditional' ? zhWordlist.toTraditional(w) : zhWordlist.toSimplified(w)); 
@@ -70,16 +75,14 @@
             return !zhWordlist.isWordSupportedByHanziWriter(w);
         });
     }
-    function isWordExist(word: string): boolean {
-        const simplified = zhWordlist.toSimplified(word);
-        const traditional = zhWordlist.toTraditional(word);
-        return !!zhWordlist.dict[word] || !!zhWordlist.dict[simplified] || !!zhWordlist.dict[traditional];
+    function isWordExist(word: string, dictionary: ChineseCharacterWordlist): boolean {
+        return !!dictionary.getWordData(word);
     }
 </script>
 
 <TopBar title="Health Check"></TopBar>
 <div class="container">
-    Word existence in the dictionary check
+    Core dictionary coverage (HSK 7–9 v3.0 2021 uses the extended dictionary)
     {#each dictionaryCheckResult as d}
         <div class:is-healthy={d.totalWordsWithDictData === d.totalWordCount}>
             {d.id}: {d.totalWordsWithDictData}/{d.totalWordCount} 
