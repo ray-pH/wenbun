@@ -491,6 +491,9 @@
                 <SettingsItem key="playSuccessSound" {searchQuery} keywords="ding chime mute volume audio" {...deckSettingsItemProps}>
                     <input type="checkbox" bind:checked={config.playSuccessSound}>
                 </SettingsItem>
+                <SettingsItem key="showReviewUndoRedo" {searchQuery} keywords="review undo redo buttons history" {...deckSettingsItemProps}>
+                    <input type="checkbox" bind:checked={config.showReviewUndoRedo}>
+                </SettingsItem>
                 <!-- <SettingsItem key="showReadingOnFail" {searchQuery}>
                     <input type="checkbox" bind:checked={config.showReadingOnFail}>
                 </SettingsItem> -->

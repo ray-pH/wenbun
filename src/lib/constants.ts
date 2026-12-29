@@ -192,6 +192,10 @@ export const SETTINGS_LABEL_DATA = {
         label: "Show Deck Last Study Time",
         help: "When enabled, the last study time of each deck will be shown.",
     },
+    showReviewUndoRedo: {
+        label: "Show Review Undo/Redo Buttons",
+        help: "Show the undo and redo buttons in the review bar.",
+    },
     enableNextKeyButtons: {
         label: "Enable Next Button Keys",
         help: "When enabled, you can press the next key to move to the next card.",

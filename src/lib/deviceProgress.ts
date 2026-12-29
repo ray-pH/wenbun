@@ -6,7 +6,11 @@ export function combineReviewEvents(...histories: ReviewLog[][]) {
     const events = new Map<string,ReviewLog>();
     for (const history of histories) for (const entry of history) {
         const key = entry.eventId ?? JSON.stringify([entry.deckId,entry.cardId,entry.log.review,entry.log.rating]);
-        if (!events.get(key)?.undone) events.set(key,entry);
+        const previous = events.get(key);
+        const revision = entry.undoRevision ?? 0;
+        const previousRevision = previous?.undoRevision ?? 0;
+        if (!previous || revision > previousRevision ||
+            (revision === previousRevision && !previous.undone)) events.set(key,entry);
     }
     return [...events.values()].sort((a,b) => +new Date(a.log.review) - +new Date(b.log.review));
 }

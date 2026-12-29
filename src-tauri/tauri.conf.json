@@ -43,7 +43,7 @@
     "active": true,
     "targets": "all",
     "android": {
-      "versionCode": 31000
+      "versionCode": 31001
     },
     "icon": [
       "icons/32x32.png",

@@ -120,6 +120,7 @@ export interface WenbunConfig {
     enableNextButtonKey: boolean,
     nextButtonKeyCodes: (string|undefined)[];
     showDeckLastStudyTime?: boolean;
+    showReviewUndoRedo?: boolean;
     
     // Review
     gradingMethod?: 'auto' | 'manual';
@@ -182,6 +183,7 @@ const DEFAULT_CONFIG: DeepRequired<WenbunConfig> = {
     enableNextButtonKey: false,
     nextButtonKeyCodes: ["Space"],
     showDeckLastStudyTime: false,
+    showReviewUndoRedo: true,
     
     gradingMethod: 'auto',
     isAutoNextOnSuccess: false,
@@ -223,6 +225,7 @@ const DEFAULT_CONFIG: DeepRequired<WenbunConfig> = {
 export type ReviewLog = {
     eventId?: string;
     undone?: boolean;
+    undoRevision?: number;
     deckId: string;
     cardId: number;
     log: FSRS.ReviewLog;
@@ -874,6 +877,7 @@ export class App {
     }
 
     private undoReview?: () => boolean;
+    private redoReview?: () => boolean;
 
     undoLastReview(): boolean {
         const undo = this.undoReview;
@@ -881,12 +885,21 @@ export class App {
         return undo?.() ?? false;
     }
 
+    redoLastReview(): boolean {
+        const redo = this.redoReview;
+        this.redoReview = undefined;
+        return redo?.() ?? false;
+    }
+
     rateCard(deckId: string, cardId: number, grade: FSRS.Grade, date?: Date): void {
+        this.undoReview = undefined;
+        this.redoReview = undefined;
         const participants = this.matchingCopies(deckId,cardId);
-        const previous = participants.map(({data,cardId}) => ({
-            data,cardId,card:_.cloneDeep(data.schedule[cardId]),warm:data.warmUpIds?.[cardId],
-            studied:data.previouslyStudied.includes(cardId),
+        const snapshots = () => participants.map(({data,cardId}) => ({
+            card:_.cloneDeep(data.schedule[cardId]), warm:data.warmUpIds?.[cardId],
+            studiedIndex:data.previouslyStudied.indexOf(cardId), ignored:!!data.ignoredIds?.includes(cardId),
         }));
+        const previous = snapshots();
         // if card is rated, remove from warm up
         this.stopWarmUp(deckId, cardId);
         
@@ -901,7 +914,6 @@ export class App {
             if (copy.deckId !== deckId || copy.cardId !== cardId) assignSchedule(copy, schedulingCards[grade].card);
         }
         const counters = [deckData.doneTodayNewCardCount,deckData.doneTodayPreviouslyStudiedCardCount,deckData.doneTodayReviewCount];
-        const result = _.cloneDeep(schedulingCards[grade].card);
         this.pushReviewLog(deckId, cardId, schedulingCards[grade].log);
         
         // if this is a previously studied card, remove it from the list and increase the count of done today previously studied cards by 1
@@ -923,19 +935,45 @@ export class App {
             deckData.doneTodayReviewCount++;
         }
         const event = this.reviewLogs.at(-1);
-        this.undoReview = () => {
-            if (!event || event !== this.reviewLogs.at(-1) || event.undone ||
-                previous.some(p => !_.isEqual(p.data.schedule[p.cardId],result))) return false;
-            for (const p of previous) {
-                if (p.card) p.data.schedule[p.cardId] = p.card;
-                else delete p.data.schedule[p.cardId];
-                if (p.warm !== undefined) (p.data.warmUpIds ??= {})[p.cardId] = p.warm;
-                if (p.studied && !p.data.previouslyStudied.includes(p.cardId)) p.data.previouslyStudied.push(p.cardId);
-            }
-            [deckData.doneTodayNewCardCount,deckData.doneTodayPreviouslyStudiedCardCount,deckData.doneTodayReviewCount] = counters;
+        const reviewed = snapshots();
+        const reviewedCounters = [deckData.doneTodayNewCardCount,deckData.doneTodayPreviouslyStudiedCardCount,deckData.doneTodayReviewCount];
+        const matches = (state: typeof previous, expectedCounters: number[], undone: boolean) => {
+            const copies = this.matchingCopies(deckId, cardId);
+            return !!event && event === this.reviewLogs.at(-1) && !!event.undone === undone &&
+                participants.length === copies.length && participants.every(p =>
+                    this.deckData[p.deckId] === p.data && copies.some(c => c.deckId === p.deckId && c.cardId === p.cardId && c.data === p.data)) &&
+                _.isEqual(snapshots(), state) && _.isEqual(
+                    [deckData.doneTodayNewCardCount,deckData.doneTodayPreviouslyStudiedCardCount,deckData.doneTodayReviewCount], expectedCounters);
+        };
+        const restore = (state: typeof previous, savedCounters: number[]) => {
+            participants.forEach(({data,cardId}, index) => {
+                const saved = state[index];
+                if (saved.card) data.schedule[cardId] = _.cloneDeep(saved.card);
+                else delete data.schedule[cardId];
+                if (saved.warm !== undefined) (data.warmUpIds ??= {})[cardId] = saved.warm;
+                else if (data.warmUpIds) delete data.warmUpIds[cardId];
+                data.previouslyStudied = data.previouslyStudied.filter(id => id !== cardId);
+                if (saved.studiedIndex >= 0) data.previouslyStudied.splice(saved.studiedIndex, 0, cardId);
+            });
+            [deckData.doneTodayNewCardCount,deckData.doneTodayPreviouslyStudiedCardCount,deckData.doneTodayReviewCount] = savedCounters;
+        };
+        const undo = () => {
+            if (!matches(reviewed, reviewedCounters, false) || !event) return false;
+            restore(previous, counters);
             event.undone = true;
+            event.undoRevision = (event.undoRevision ?? 0) + 1;
+            this.redoReview = redo;
             return true;
         };
+        const redo = () => {
+            if (!matches(previous, counters, true) || !event) return false;
+            restore(reviewed, reviewedCounters);
+            event.undone = false;
+            event.undoRevision = (event.undoRevision ?? 0) + 1;
+            this.undoReview = undo;
+            return true;
+        };
+        this.undoReview = undo;
         // otherwise do nothing
     }
     
