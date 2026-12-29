@@ -49,8 +49,10 @@ export async function loadDeck(filename: string): Promise<string[] | undefined> 
     const url = `${base}/wenbun-assets/decks/${filename}`;
     try {
         const res = await fetch(url);
+        if (!res.ok) return undefined;
         const text = await res.text();
-        return text.split('\n');
+        if (text.trimStart().startsWith('<')) return undefined;
+        return text.split(/\r?\n/).filter(Boolean);
     } catch (e) {
         console.error(e);
         return undefined;

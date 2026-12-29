@@ -17,6 +17,7 @@
     import '@khmyznikov/pwa-install';
     import type { PWAInstallElement } from '@khmyznikov/pwa-install';
     import { isTauri } from '@tauri-apps/api/core';
+    import WordSyncSettings from "$lib/components/WordSyncSettings.svelte";
     import TopRevealBar from '$lib/components/TopRevealBar.svelte';
     import { afterNavigate, goto } from '$app/navigation';
     
@@ -303,7 +304,6 @@
 <TopBar title={topBarTitle} isSettings={true} backConfirmCallback={backConfirmCallback} 
     prohibitedBackUrls={[`${base}/settings/leniency-calibration`, `${base}/auth-token`]}>
 </TopBar>
-
 {#snippet topSettingsContent()}
     <div class="top-settings-section floating">
         <button class="button" onclick={() => saveConfig()} disabled={!isConfigChanged || !isMaximumIntervalValid || isAdjustingIntervals}>Save</button>
@@ -638,6 +638,26 @@
             </div>
         </div>
         
+        {#if isOnlineProfileLoaded && (!data.deckId || (app.deckData[data.deckId] && !app.deckData[data.deckId].isMetaDeck))}
+            <div class="settings-section" id="word-sync">
+                <div class="section-title">Word Sync</div>
+                <div class="section-container">
+                    {#key data.deckId}
+                        <WordSyncSettings {app} id={data.deckId} {searchQuery} onChanged={() => app = app}/>
+                    {/key}
+                    {#if data.deckId && deckDeckInfo.new_version}
+                        <SettingsItem key="hideNewVersionNotice" {searchQuery} keywords="word sync HSK migration upgrade">
+                            <input type="checkbox" checked={!!app.deckData[data.deckId].hideNewVersionNotice}
+                                onchange={async event => {
+                                    app.deckData[data.deckId!].hideNewVersionNotice = event.currentTarget.checked;
+                                    await app.save();
+                                    app = app;
+                                }}/>
+                        </SettingsItem>
+                    {/if}
+                </div>
+            </div>
+        {/if}
         <div class="settings-section" id="dictionary">
             <div class="section-title">Dictionary</div>
             <div class="section-container">
@@ -646,6 +666,15 @@
                 </SettingsItem>
                 <SettingsItem key="isShowDongLink" {searchQuery} keywords="dictionary lookup chinese" {...deckSettingsItemProps}>
                     <input type="checkbox" bind:checked={config.isShowDongLink}>
+                </SettingsItem>
+                <SettingsItem key="showExampleSentences" {searchQuery} keywords="dictionary Mandarin examples" {...deckSettingsItemProps}>
+                    <input type="checkbox" bind:checked={config.showExampleSentences}>
+                </SettingsItem>
+                <SettingsItem key="showExampleSentencePinyin" {searchQuery} keywords="dictionary example pronunciation" {...deckSettingsItemProps}>
+                    <input type="checkbox" bind:checked={config.showExampleSentencePinyin}>
+                </SettingsItem>
+                <SettingsItem key="colorExampleSentencesByTone" {searchQuery} keywords="dictionary example colour" {...deckSettingsItemProps}>
+                    <input type="checkbox" bind:checked={config.colorExampleSentencesByTone}>
                 </SettingsItem>
             </div>
         </div>

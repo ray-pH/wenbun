@@ -1,5 +1,15 @@
 [
     {
+        "question": "What happens to my progress when I update an HSK deck?",
+        "answer": "Open Preview update on your deck and confirm the changes. Words leaving the level move to the Ignored cards from previous version group at the bottom of the updated deck. For example, if you studied 外卖 in HSK 2 and add the 2026 HSK 3 weeks later, its active copy can inherit the schedule from the ignored copy. Reviews in HSK 3 also update the HSK 2 copy while both decks share progress. To study the ignored copy again, open the deck editor and remove its ignored mark.",
+        "tags": ["HSK", "migration", "ignored", "2026"], "category": "Decks"
+    },
+    {
+        "question": "How do I turn shared word progress on or off?",
+        "answer": "Before adding a deck, check the matching words and leave word sync checked to share progress. Turn it off in deck settings for independent study, or use Settings to pause sharing across all decks. Existing schedules stay with each deck. When you enable sharing again, choose which progress to use if copies disagree.",
+        "tags": ["sync", "conflicts", "settings"], "category": "Decks"
+    },
+    {
         "question": "How do I start studying a deck?",
         "answer": "Go to Deck Browser, pick a deck, then open it and start a review session from the deck page.",
         "tags": [

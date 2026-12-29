@@ -7,6 +7,8 @@
     import { DragDropManager, performArrayReorder } from "$lib/dragAndDrop";
     import ButtonPopoverMenu from '$lib/components/ButtonPopoverMenu.svelte';
     import { LoginStatus, ManualSyncStatus, SyncMode } from '$lib/profile';
+    import WordSyncSettings from "$lib/components/WordSyncSettings.svelte";
+    let introduceWordSync = false;
     import Loading from '$lib/components/Loading.svelte';
     import { registerSW } from 'virtual:pwa-register';
     import { isTauri } from '@tauri-apps/api/core';
@@ -60,6 +62,11 @@
         isAppInitialized = true;
         isNewUpdateExist = app.isNewUpdateExist();
         const changed = await app.initProfile(null);
+        if (!app.meta.wordSyncIntroduced && !app.decks.length) {
+            app.meta.wordSyncIntroduced = true;
+            await app.save();
+        }
+        introduceWordSync = !app.meta.wordSyncIntroduced && app.decks.length > 0;
         isAutomaticallyLoggedOut = app.profile.isAutomaticallyLoggedOut();
         if (changed) {
             app = app;
@@ -147,7 +154,6 @@
   		};
    	});
 </script>
-
 <TopBar 
     title="WenBun (beta)" noBack={true}
     syncStatus={syncStatus}
@@ -204,6 +210,9 @@
                 </div>
             {/if}
         </div>
+    {/if}
+    {#if introduceWordSync && !locked}
+        <WordSyncSettings {app} introduction onChanged={() => {introduceWordSync = false; app = app;}}/>
     {/if}
     <div class="hr"></div>
     {#if !locked}

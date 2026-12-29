@@ -8,6 +8,13 @@
     import { App, type DeckData } from "$lib/app";
     import { goto } from "$app/navigation";
 
+    import SyncPreview from "$lib/components/SyncPreview.svelte";
+    import _ from "lodash";
+    let extension: Record<string,DeckData> | undefined;
+    let extensionRevision = 0;
+    let extensionEnabled = false;
+    import AddDeckPreview from "$lib/components/AddDeckPreview.svelte";
+    let pending: {id: string, deck: DeckData, label: string} | undefined;
     const LOCAL_STORAGE_KEY = "customDeckInput";
 
     let app = new App();
@@ -80,6 +87,7 @@
     }
     
     async function addDeck() {
+        if (pending) return;
         if (customDeck.name.trim() === "") {
             window.alert("Deck name cannot be empty.");
             return;
@@ -90,9 +98,7 @@
         }
         const deckData = parser.getDeckData(customDeck);
         deckData.ignoredIds = issueIds;
-        app.addDeck(customDeck.name, deckData);
-        await app.save(false, true);
-        goto(`${base}/`);
+        pending = {id: app.generateNewDeckId(), deck: deckData, label: customDeck.name};
     }
     
     async function addToDeck() {
@@ -104,8 +110,19 @@
             const confirm = window.confirm("You have issues in your deck. Card with issues will be ignored. Are you sure you want to add this deck?");
             if (!confirm) return;
         }
-        app.extendDeck(existingDeckId, customDeck.words, customDeck.customEntry, issueIds);
-        await app.save(false, true);
+        extensionRevision = app.profileRevision;
+        const previewApp = new App();
+        previewApp.deckData = _.cloneDeep(app.deckData);
+        previewApp.extendDeck(existingDeckId, customDeck.words, customDeck.customEntry, issueIds);
+        extensionEnabled = !!previewApp.deckData[existingDeckId].wordSync;
+        previewApp.deckData[existingDeckId].wordSync = true;
+        extension = previewApp.deckData;
+    }
+    async function commitExtension(enabled:boolean) {
+        if (!extension) return;
+        const decks = extension;
+        decks[existingDeckId].wordSync = app.meta.wordSyncPaused ? extensionEnabled : enabled;
+        await app.commitDeckChange(extensionRevision,() => app.deckData = decks);
         goto(`${base}/`);
     }
     
@@ -131,6 +148,13 @@
     }
     
 </script>
+{#if extension}
+    <SyncPreview decks={extension} focusId={existingDeckId} heading="Add words to deck" enabled={extensionEnabled && !app.meta.wordSyncPaused}
+        paused={!!app.meta.wordSyncPaused} onClose={() => extension = undefined} onApply={commitExtension}/>
+{/if}
+{#if pending}
+    <AddDeckPreview {app} {...pending} onClose={() => pending = undefined} onAdded={() => goto(`${base}/`)}/>
+{/if}
 
 <TopBar title="Upload Custom Deck"></TopBar>
 <div class="main-container">

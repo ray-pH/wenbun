@@ -1,5 +1,6 @@
 import type { Analysis } from './signal';
 import { SampleWindow, type ToneSegment } from './liveSignal';
+import { currentMicrophonePlatform, microphoneUnavailable } from './microphonePermission';
 export type LiveResult = { analysis: Analysis; pixels: Uint8ClampedArray; segments: ToneSegment[]; offset: number };
 
 export class LiveMicrophone {
@@ -14,7 +15,7 @@ export class LiveMicrophone {
     async start(moduleUrl: string, update: (value: LiveResult) => void, fail: (message: string) => void) {
         this.stop();
         const generation = this.generation;
-        if (!navigator.mediaDevices?.getUserMedia) throw new Error('Live microphone needs HTTPS or localhost and a supported browser.');
+        if (!navigator.mediaDevices?.getUserMedia) throw new Error(microphoneUnavailable('live'));
         const context = new AudioContext();
         this.context = context;
         try {
@@ -24,7 +25,9 @@ export class LiveMicrophone {
             const stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } });
             if (generation !== this.generation) { stream.getTracks().forEach(t => t.stop()); return; }
             this.stream = stream;
-            if (!context.audioWorklet) throw new Error('This browser does not support live audio capture. Try a recent browser.');
+            if (!context.audioWorklet) throw new Error(currentMicrophonePlatform() === 'web'
+                ? 'This browser does not support live audio capture. Try a recent browser.'
+                : 'Live audio capture is not supported on this device. Try updating Wenbun and your device.');
             await context.audioWorklet.addModule(moduleUrl);
             if (generation !== this.generation) return;
             const history = new SampleWindow(Math.ceil(context.sampleRate * 24));

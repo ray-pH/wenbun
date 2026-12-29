@@ -1,4 +1,5 @@
 import type { ProfileData, ReviewLog } from "./app";
+import { combineReviewEvents, mergeDeviceProgress } from "./deviceProgress";
 import type { App } from "./app";
 import { goto } from '$app/navigation';
 import { base } from "$app/paths";
@@ -111,13 +112,58 @@ export class Profile {
     /**
      * @returns boolean: `true` if data changed
      */
+    conflictRemote?: ProfileData;
+
+    private onlineSnapshot(app: App): ProfileData {
+        const profile = app.exportProfile(false);
+        profile.meta = {...profile.meta};
+        profile.reviewLogs = app.reviewLogs.filter(log => log.eventId && app.deckData[log.deckId]?.wordSync);
+        return profile;
+    }
+
+    private get revisionKey() { return 'syncedProfileRevision:' + this.profileInfo?.id; }
+
+    private async rememberRevision(profile: ProfileData) {
+        await this.storage.save(this.revisionKey,profile.meta.revision ?? profile.meta.modifiedAt ?? '');
+    }
+
+    private async compareSnapshots(app: App, remote: ProfileData) {
+        const local = this.onlineSnapshot(app);
+        const seen = await this.storage.load<string>(this.revisionKey);
+        const left = local.meta.revision ?? local.meta.modifiedAt, right = remote.meta.revision ?? remote.meta.modifiedAt;
+        if (seen && left && right) {
+            if (left === right) return SyncDecision.none;
+            if (left === seen) return SyncDecision.pull;
+            if (right === seen) return SyncDecision.push;
+            return SyncDecision.conflict;
+        }
+        if (_.isEqual(remote,local) || (left && left === right)) {
+            await this.rememberRevision(remote);
+            return SyncDecision.none;
+        }
+        return this.getSyncDecision(new Date(local.meta.modifiedAt ?? 0),new Date(remote.meta.modifiedAt ?? 0),new Date(app.lastSyncTime ?? 0));
+    }
+
+    async resolveWordConflict(app: App, base: 'local'|'remote', choices: Record<string,'local'|'remote'>) {
+        const remote = await this.getProfileData();
+        if (!remote || !_.isEqual(remote,this.conflictRemote)) throw new Error('The other device changed. Reopen settings to see its latest progress.');
+        const merged = mergeDeviceProgress(app.exportProfile(),remote,base,choices);
+        if (!await app.tryImportProfile(merged,true,true)) throw new Error('Unable to save the merged progress.');
+        if (!await this.updateProfileData(this.onlineSnapshot(app),'push', remote.meta.revision ?? remote.meta.modifiedAt ?? 'legacy')) throw new Error('Saved locally. Reconnect to finish syncing.');
+        await this.rememberRevision(app.exportProfile(false));
+        await app.updateLastSyncTime();
+        this.isSyncConflict = false;
+    }
+
     async trySyncProfile(app: App, syncConflictAutoResolveStrategy = SyncConflicAutoResolve.ask): Promise<boolean> {
         if (!this.isLoggedIn) return false;
         try {
             const remoteProfileData = await this.getProfileData();
             if (remoteProfileData === null) {
-                const success = await this.updateProfileData(app.exportProfile(false));
+                const sent = this.onlineSnapshot(app);
+                const success = await this.updateProfileData(sent, "normal", "absent");
                 if (success) {
+                    await this.rememberRevision(sent);
                     app.lastSyncTime = new Date().toISOString();
                     await app.updateLastSyncTime();
                 }
@@ -127,17 +173,19 @@ export class Profile {
                 const localModifiedAt = new Date(app.meta.modifiedAt ?? 0);
                 const remoteModifiedAt = new Date(remoteProfileData.meta.modifiedAt ?? 0);
                 const lastSyncTime = new Date(app.lastSyncTime ?? 0);
-                const syncDecisionFromTime = this.getSyncDecision(localModifiedAt, remoteModifiedAt, lastSyncTime);
-                let syncDecision = (_.isEqual(remoteProfileData, app.exportProfile(false))) ? SyncDecision.none : syncDecisionFromTime;
-                syncDecision = await this.autoResolveSyncConflict(syncDecision, syncConflictAutoResolveStrategy, app);
+                let syncDecision = await this.compareSnapshots(app,remoteProfileData);
+                const sharesWords = Object.values(app.deckData).some(d => d.wordSync);
+                syncDecision = await this.autoResolveSyncConflict(syncDecision, sharesWords ? SyncConflicAutoResolve.ask : syncConflictAutoResolveStrategy, app);
                 switch (syncDecision) {
                     case SyncDecision.conflict: {
-                        this.onConflict(app, remoteProfileData, lastSyncTime);
+                        await this.onConflict(app, remoteProfileData, lastSyncTime);
                         return false;
                     }
                     case SyncDecision.push: {
-                        const success = await this.updateProfileData(app.exportProfile(false));
+                        const sent = this.onlineSnapshot(app);
+                        const success = await this.updateProfileData(sent,"normal",remoteProfileData.meta.revision ?? remoteProfileData.meta.modifiedAt ?? "legacy");
                         if (success) {
+                            await this.rememberRevision(sent);
                             app.lastSyncTime = new Date().toISOString();
                             await app.updateLastSyncTime();
                         } else {
@@ -147,7 +195,7 @@ export class Profile {
                         return false;
                     }
                     case SyncDecision.pull: {
-                        const success = await app.tryImportProfile(remoteProfileData, false, true);
+                        const success = await this.importRemote(app,remoteProfileData);
                         if (success) {
                             app.lastSyncTime = new Date().toISOString();
                             await app.updateLastSyncTime();
@@ -171,7 +219,15 @@ export class Profile {
         }
     }
     
+    private async importRemote(app: App, remote: ProfileData) {
+        const merged = {...remote, meta:{...remote.meta}, reviewLogs: combineReviewEvents(app.reviewLogs,remote.reviewLogs ?? [])};
+        const ok = await app.tryImportProfile(merged,true,true,true);
+        if (ok) await this.rememberRevision(remote);
+        return ok;
+    }
+
     async onConflict(app: App, remoteProfileData: ProfileData, lastSyncTime: Date, showAlert = true) {
+        this.conflictRemote = remoteProfileData;
         const localProfileData = app.exportProfile(false);
         const localModifiedAt = new Date(localProfileData.meta.modifiedAt ?? 0);
         const remoteModifiedAt = new Date(remoteProfileData.meta.modifiedAt ?? 0);;
@@ -220,8 +276,8 @@ export class Profile {
         // Use the remote profile while storing the current local profile as a backup.
         // Review logs remain local and are never downloaded during profile sync.
         const remoteProfileData = await this.getProfileData();
-        const success = await this.updateProfileData(app.exportProfile(false), "pull");
-        const success2 = await app.tryImportProfile(remoteProfileData, false, true);
+        const success = await this.updateProfileData(this.onlineSnapshot(app), "pull");
+        const success2 = success && remoteProfileData && await this.importRemote(app,remoteProfileData);
         if (success && success2) {
             app.lastSyncTime = new Date().toISOString();
             await app.updateLastSyncTime();
@@ -232,8 +288,9 @@ export class Profile {
     }
     
     async tryForcePush(app: App) {
-        const success = await this.updateProfileData(app.exportProfile(false), "push");
+        const success = await this.updateProfileData(this.onlineSnapshot(app), "push");
         if (success) {
+            await this.rememberRevision(app.exportProfile(false));
             app.lastSyncTime = new Date().toISOString();
             await app.updateLastSyncTime();
             this.isSyncConflict = false;
@@ -272,9 +329,9 @@ export class Profile {
         }
     }
     
-    async updateProfileData(profileData: ProfileData, decision: 'normal'|'pull'|'push' = 'normal'): Promise<boolean> {
+    async updateProfileData(profileData: ProfileData, decision: 'normal'|'pull'|'push' = 'normal', expectedRevision?: string): Promise<boolean> {
         //TODO: check for conflict
-        const res = await apiFetch(apiUrl(ApiRoute.ProfileData, { decision }), {
+        const res = await apiFetch(apiUrl(ApiRoute.ProfileData, expectedRevision === undefined ? {decision} : {decision,expectedRevision}), {
             method: "POST",
             headers: {
                 "Content-Type": "application/json",
@@ -357,14 +414,13 @@ export class Profile {
                 const localModifiedAt = new Date(app.meta.modifiedAt ?? 0);
                 const remoteModifiedAt = new Date(remoteProfileData.meta.modifiedAt ?? 0);;
                 const lastSyncTime = new Date(app.lastSyncTime ?? 0);
-                const syncDecisionFromTime = this.getSyncDecision(localModifiedAt, remoteModifiedAt, lastSyncTime);
-                let syncDecision = (_.isEqual(remoteProfileData, app.exportProfile(false))) ? SyncDecision.none : syncDecisionFromTime;
+                const syncDecision = await this.compareSnapshots(app,remoteProfileData);
                 switch (syncDecision) {
                     case SyncDecision.push: return ManualSyncStatus.canPush;
                     case SyncDecision.pull: return ManualSyncStatus.canPull;
                     case SyncDecision.none: return ManualSyncStatus.noSync;
                     case SyncDecision.conflict: {
-                        this.onConflict(app, remoteProfileData, lastSyncTime, false);
+                        await this.onConflict(app, remoteProfileData, lastSyncTime, false);
                         return ManualSyncStatus.conflict;
                     }
                 }

@@ -83,31 +83,32 @@ export class ChineseCharacterWordlist {
     constructor() {
     }
     
+    async initDictionary(useExtraDict = false): Promise<void> {
+        await this.loadDictionary(useExtraDict);
+        this.converter = new ChineseCharacterConverter('cn', 'tw');
+        this.simplifiedConverter = new ChineseCharacterConverter('tw', 'cn');
+    }
+
+    private async loadDictionary(useExtraDict: boolean): Promise<void> {
+        const response = await fetch(CHINESE_DICT_SRC);
+        if (!response.ok) throw new Error('Unable to load the dictionary.');
+        this.dict = await response.json();
+
+        if (useExtraDict) {
+            const extra = await fetch(CHINESE_CC_CEDICT_SRC);
+            if (!extra.ok) return;
+            const entries: Record<string, [string, string, string, string]> = await extra.json();
+            for (const [word, [meaning, pinyin_num, pinyin, jyutping]] of Object.entries(entries)) {
+                this.dict[word] ??= {meaning, pinyin_num, pinyin, jyutping};
+            }
+        }
+    }
+
     async init(lang: Lang, useExtraDict: boolean = false, useAiGeneratedAudio: boolean = false, audioSrcBlacklist: string[] = []): Promise<void> {
         this.initializing = true;
         this.lang = lang;
         this.useAiGeneratedAudio = useAiGeneratedAudio;
         this.audioSrcBlacklist = audioSrcBlacklist;
-        const dictP = async () => {
-            const res = await fetch(CHINESE_DICT_SRC)
-            const dict = await res.json();
-            this.dict = dict;
-            if(useExtraDict){
-                const res = await fetch(CHINESE_CC_CEDICT_SRC)
-                const dict = await res.json();
-                Object.entries(dict).forEach(([k, v]: [string, any]) => {
-                    // meaning, pinyin_num, pinyin, jyutping,
-                    if (this.dict[k] === undefined) {
-                        this.dict[k] = {
-                            meaning: v[0],
-                            pinyin_num: v[1],
-                            pinyin: v[2],
-                            jyutping: v[3],
-                        }
-                    }
-                });
-            }
-        } 
         const alternativesP = async () => {
             const res = await fetch(CHINESE_MANDARIN_ALTERNATIVES_SRC);
             if (!res.ok) throw new Error(`Failed to load Mandarin alternatives: ${res.status}`);
@@ -154,7 +155,7 @@ export class ChineseCharacterWordlist {
             });
             this.customNotes = dict;
         }
-        await Promise.allSettled([dictP(), alternativesP(), audioDictP(), hanziWriterDataCharsP(), charDecompositionDictP(), notesDictP()]);
+        await Promise.allSettled([this.loadDictionary(useExtraDict), alternativesP(), audioDictP(), hanziWriterDataCharsP(), charDecompositionDictP(), notesDictP()]);
         this.converter = new ChineseCharacterConverter('cn', 'tw');
         this.simplifiedConverter = new ChineseCharacterConverter('tw', 'cn');
         this.initialized = true;
