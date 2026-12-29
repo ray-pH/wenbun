@@ -7,6 +7,8 @@
     import type { Analysis } from '$lib/toneLab/signal';
     import SignalPlots from '$lib/toneLab/SignalPlots.svelte';
     import LiveMic from '$lib/toneLab/LiveMic.svelte';
+    import MicrophonePermissionHint from '$lib/toneLab/MicrophonePermissionHint.svelte';
+    import { microphoneError, microphoneUnavailable } from '$lib/toneLab/microphonePermission';
     import { parsePrompt } from '$lib/toneLab/prompts';
     import { DEFAULT_MINIMUM_SCORE, qualifiesForClearAudio } from '$lib/toneLab/clarity';
     import { AVOIDED_RECORDINGS } from '$lib/toneLab/avoidList';
@@ -174,7 +176,7 @@
         const recordedTarget = [...target];
         error = ''; stopPlayback(); busy = true;
         try {
-            if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === 'undefined') throw new Error('Recording needs a supported browser on HTTPS or localhost.');
+            if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === 'undefined') throw new Error(microphoneUnavailable('recording'));
             stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } });
             if (disposed) { releaseMic(); return; }
             recorder = new MediaRecorder(stream); const chunks: Blob[] = [];
@@ -188,7 +190,7 @@
             recorder.onerror = () => { error = 'Recording failed. Please try again.'; releaseMic(); recording = false; busy = false; };
             recorder.start(); busy = false; recording = true; elapsed = 0; analysis = null; revealed = false;
             timer = setInterval(() => { elapsed++; if (elapsed >= 15) stopRecording(); }, 1000);
-        } catch (e) { releaseMic(); busy = false; if (disposed) return; error = e instanceof Error && e.name === 'NotAllowedError' ? 'Microphone access was denied. Allow it in your browser settings and try again.' : String(e instanceof Error ? e.message : e); }
+        } catch (e) { releaseMic(); busy = false; if (disposed) return; error = microphoneError(e); }
     }
     function stopRecording() { if (recorder?.state === 'recording') { busy = true; recorder.stop(); } releaseMic(); recording = false; }
     onDestroy(() => {
@@ -219,6 +221,7 @@
                 {#if promptError}<p class="prompt-error" role="alert">{promptError}</p>{:else}<p class="hint">{parsedPrompt?.syllables.map(displayReading).join(' ')} · spoken tones: {parsedPrompt?.tones.join(' ')}</p>{/if}
             {:else}<label class="config">Syllables <select bind:value={syllableCount} onchange={next} disabled={recording || busy}>{#each [1,2,3,4,5,6] as n}<option value={n}>{n}</option>{/each}</select></label>{/if}
             <div class="prompt">{promptKind === 'custom' ? parsedPrompt?.syllables.map(displayReading).join(' ') || '…' : prompt.join(' ')}</div><p class="hint">{promptKind === 'custom' && parsedPrompt?.toneOnly ? 'Use any syllables for this tone pattern, then record up to 15 seconds.' : 'Read the pinyin, then record up to 15 seconds.'}</p>
+            <MicrophonePermissionHint />
             <div class="actions"><button class="button" class:recording onclick={recording ? stopRecording : record} disabled={busy || (!recording && promptKind === 'custom' && !parsedPrompt)}>{recording ? `Stop · ${elapsed}s` : 'Record voice'}</button>{#if replayUrl}<button class="button invert" onclick={() => play(replayUrl)}>Replay my take</button>{/if}{#if promptKind === 'random'}<button class="button invert" disabled={recording || busy} onclick={next}>New prompt</button>{/if}</div>
         {:else}
             <div class="filter-settings"><label class="toggle"><input type="checkbox" bind:checked={clearOnly} onchange={toggleClearOnly} disabled={busy} /> Clear clips only <span title="Require tone agreement, enough usable pitch, distinct candidates, and the minimum score for every syllable.">ⓘ</span></label>{#if clearOnly}<button class="advanced-settings-toggle" aria-label="Advanced settings" title="Advanced settings" aria-expanded={advancedSettingsOpen} aria-controls="tone-lab-advanced-settings" onclick={() => advancedSettingsOpen = !advancedSettingsOpen}><span class="advanced-settings-label">Advanced settings</span></button>{/if}</div>
@@ -243,7 +246,7 @@
         <div class="table-wrap"><table><thead><tr><th>Syllable</th><th>Key</th><th>Pitch guess</th><th>Coverage</th><th>Candidate scores · 1 / 2 / 3 / 4</th><th>Notes</th></tr></thead><tbody>{#each scores as s, i}<tr><td>{i + 1}<small>{s.start.toFixed(2)}–{s.end.toFixed(2)}s</small></td><td>{s.expected}</td><td>{s.guess ?? '—'}</td><td>{Math.round(s.coverage * 100)}%</td><td><span class="candidate-scores">{#each s.scores as candidate, tone}{#if tone > 0}<span aria-hidden="true">{' / '}</span>{/if}<span class:highest={s.guess !== null && candidate === Math.max(...s.scores)} title={`Tone ${tone + 1}${s.guess !== null && candidate === Math.max(...s.scores) ? ' · highest score' : ''}`}>{candidate}</span>{/each}</span><small>Top-two margin: {s.margin}</small></td><td>{s.flags.join(' · ') || 'Clear pitch'}</td></tr>{/each}</tbody></table></div>
         {#if mode !== 'speak' && clip}<details><summary>Recording & runtime analysis</summary><p>{selected}</p><p>{analysis ? [...clip.flags, ...new Set(scores.flatMap(s => s.flags))].join(' · ') || 'Passed runtime clarity checks' : 'Analysis unavailable'} · {version}</p><p>Audio: Hugolpz / audio-cmn and Lingua Libre contributors, via <a href="https://github.com/ray-pH/wenbun-audio">Wenbun Audio</a>.</p></details>{/if}
     </section>{/if}
-    <footer>Just a little experiment. Calculated here, as you play.<br />Recordings stay in this browser and are released when you leave.</footer>
+    <footer>Just a little experiment. Calculated here, as you play.<br />Recordings stay on this device and are released when you leave.</footer>
 </main>
 
 <style>

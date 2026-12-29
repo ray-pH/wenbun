@@ -28,7 +28,7 @@
     <div class="changelog-container">
         Changelog
 
-        <h4>v0.31.0 (2026-12-24)</h4>
+        <h4>v0.31.0 (2026-12-29)</h4>
         <ul>
             <li>
                 <b>Dictionary Example Sentences:</b> Show up to two Mandarin sentences with English translations, pinyin, and tone colors. Find them in the dictionary and in the dictionary popup during review.
@@ -57,6 +57,7 @@
                 <b>Review progress:</b> Undo the last review from the review screen, or reset selected cards from the deck’s card list. The reset prompt shows how many cards and decks will be affected.
             </li>
             <li>Improved <b>offline data</b> downloads.</li>
+            <li>Improved microphone permission guidance in <b>Tone Lab</b>.</li>
         </ul>
 
         <h4>v0.30.1 (2026-11-29)</h4>
